@@ -619,9 +619,11 @@ class SpeakerVoiceConfig {
   Map<String, dynamic> toJson() => _$SpeakerVoiceConfigToJson(this);
 }
 
-/// Speech settings for two-speaker text-to-speech output.
+/// Speech settings for multi-speaker text-to-speech output.
 @JsonSerializable(includeIfNull: false, fieldRename: FieldRename.snake)
 class MultiSpeakerVoiceConfig {
+  /// Configurations for speaker voices (between two and ten speaker voice
+  /// configurations must be provided).
   final List<SpeakerVoiceConfig>? speakerVoiceConfigs;
 
   MultiSpeakerVoiceConfig({this.speakerVoiceConfigs});

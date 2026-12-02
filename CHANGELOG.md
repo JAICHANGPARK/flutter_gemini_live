@@ -1,3 +1,15 @@
+## 2026.12.2
+
+### Added & Fixed (Upstream Parity with `js-genai` & `python-genai`)
+- **Interactions Mid-Conversation Developer Instructions (`SystemInputStep`)**:
+  - Added `SystemInputStep` (`type: 'system_input'`, `content`, `addedTools` / `added_tools`, `removedTools` / `removed_tools`) for dynamic developer instructions and tool updates in the Interactions API.
+- **Live Interactions Reconnection Handling (`InteractionRequiresReconnectionEvent`, `LiveInteractionEventTypes`)**:
+  - Added `InteractionRequiresReconnectionEvent` (`'interaction.requires_reconnection'`) and `LiveInteractionEventTypes` (`isTerminalServerEvent()`, `isReconnectionCleanClose()`) to distinguish clean server-requested reconnection closes (`code == 1000`) from terminal completion/cancellation events and unexpected disconnects.
+- **Enterprise Server-Side Tool Invocations & `camelCase` `toolType` Support (`ToolConfig`, `ToolCall`, `ToolResponse`)**:
+  - Added `ToolConfig` (`functionCallingConfig`, `retrievalConfig`, `includeServerSideToolInvocations`) with `snake_case`/`camelCase` normalization.
+  - Updated `ToolCall.fromJson()` and `ToolResponse.fromJson()` to normalize `camelCase` `toolType` keys alongside `snake_case` `tool_type`.
+  - Updated `MultiSpeakerVoiceConfig` documentation to reflect support for 2 to 10 speaker voice configurations.
+
 ## 2026.11.26
 
 ### Added & Fixed (Upstream Parity with `python-genai` & `js-genai`)

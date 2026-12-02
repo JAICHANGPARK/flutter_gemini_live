@@ -63,8 +63,11 @@ class ToolCall {
 
   ToolCall({this.id, this.toolType, this.args});
 
-  factory ToolCall.fromJson(Map<String, dynamic> json) =>
-      _$ToolCallFromJson(json);
+  factory ToolCall.fromJson(Map<String, dynamic> json) => _$ToolCallFromJson({
+    ...json,
+    if (!json.containsKey('tool_type') && json.containsKey('toolType'))
+      'tool_type': json['toolType'],
+  });
 
   Map<String, dynamic> toJson() => _$ToolCallToJson(this);
 }
@@ -79,9 +82,62 @@ class ToolResponse {
   ToolResponse({this.id, this.toolType, this.response});
 
   factory ToolResponse.fromJson(Map<String, dynamic> json) =>
-      _$ToolResponseFromJson(json);
+      _$ToolResponseFromJson({
+        ...json,
+        if (!json.containsKey('tool_type') && json.containsKey('toolType'))
+          'tool_type': json['toolType'],
+      });
 
   Map<String, dynamic> toJson() => _$ToolResponseToJson(this);
+}
+
+/// Tool configuration controlling function calling, retrieval, and server-side
+/// tool invocation visibility in `Content` responses.
+class ToolConfig {
+  /// Optional function calling mode and allowed function names configuration.
+  final Map<String, dynamic>? functionCallingConfig;
+
+  /// Optional retrieval configuration for grounding tools.
+  final Map<String, dynamic>? retrievalConfig;
+
+  /// Whether API responses include server-side tool calls and responses inside
+  /// `Content` messages.
+  final bool? includeServerSideToolInvocations;
+
+  /// Creates a [ToolConfig].
+  const ToolConfig({
+    this.functionCallingConfig,
+    this.retrievalConfig,
+    this.includeServerSideToolInvocations,
+  });
+
+  /// Creates a [ToolConfig] from a JSON map.
+  factory ToolConfig.fromJson(Map<String, dynamic> json) {
+    final rawFn =
+        json['function_calling_config'] ?? json['functionCallingConfig'];
+    final rawRetrieval = json['retrieval_config'] ?? json['retrievalConfig'];
+    final rawInclude =
+        json['include_server_side_tool_invocations'] ??
+        json['includeServerSideToolInvocations'];
+    return ToolConfig(
+      functionCallingConfig: rawFn is Map
+          ? Map<String, dynamic>.from(rawFn)
+          : null,
+      retrievalConfig: rawRetrieval is Map
+          ? Map<String, dynamic>.from(rawRetrieval)
+          : null,
+      includeServerSideToolInvocations: rawInclude as bool?,
+    );
+  }
+
+  /// Serializes this [ToolConfig] to a JSON map.
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    if (functionCallingConfig != null)
+      'function_calling_config': functionCallingConfig,
+    if (retrievalConfig != null) 'retrieval_config': retrievalConfig,
+    if (includeServerSideToolInvocations != null)
+      'include_server_side_tool_invocations': includeServerSideToolInvocations,
+  };
 }
 
 /// Inline binary data returned from a function response.

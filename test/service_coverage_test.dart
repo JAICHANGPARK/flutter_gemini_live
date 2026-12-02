@@ -3207,6 +3207,138 @@ void main() {
         expect(imgFromB64Json.data, expectedB64);
       },
     );
+
+    test(
+      'Upstream 2026-12-02 parity: SystemInputStep, InteractionRequiresReconnectionEvent, ToolConfig.includeServerSideToolInvocations, and ToolCall/ToolResponse camelCase toolType',
+      () {
+        // 1. SystemInputStep round-trip (snake_case and camelCase)
+        const systemStep = SystemInputStep(
+          content: [
+            {'type': 'text', 'text': 'New developer rule'},
+          ],
+          addedTools: [
+            {'type': 'retrieval'},
+          ],
+          removedTools: [
+            {'type': 'google_search'},
+          ],
+        );
+        expect(SystemInputStep.fromJson(systemStep.toJson()).toJson(), {
+          'type': 'system_input',
+          'content': [
+            {'type': 'text', 'text': 'New developer rule'},
+          ],
+          'added_tools': [
+            {'type': 'retrieval'},
+          ],
+          'removed_tools': [
+            {'type': 'google_search'},
+          ],
+        });
+        final camelSystemStep = SystemInputStep.fromJson(const {
+          'addedTools': [
+            {'type': 'code_execution'},
+          ],
+          'removedTools': [
+            {'type': 'url_context'},
+          ],
+        });
+        expect(camelSystemStep.type, 'system_input');
+        expect(camelSystemStep.addedTools?.single['type'], 'code_execution');
+        expect(camelSystemStep.removedTools?.single['type'], 'url_context');
+
+        // 2. InteractionRequiresReconnectionEvent & LiveInteractionEventTypes
+        const reqReconnect = InteractionRequiresReconnectionEvent();
+        expect(
+          InteractionRequiresReconnectionEvent.fromJson(
+            reqReconnect.toJson(),
+          ).eventType,
+          'interaction.requires_reconnection',
+        );
+        expect(
+          LiveInteractionEventTypes.isTerminalServerEvent(
+            LiveInteractionEventTypes.interactionRequiresReconnection,
+          ),
+          isFalse,
+        );
+        expect(
+          LiveInteractionEventTypes.isTerminalServerEvent(
+            LiveInteractionEventTypes.interactionCompleted,
+          ),
+          isTrue,
+        );
+        expect(
+          LiveInteractionEventTypes.isTerminalServerEvent(
+            LiveInteractionEventTypes.interactionCanceled,
+          ),
+          isTrue,
+        );
+        expect(
+          LiveInteractionEventTypes.isTerminalServerEvent(
+            LiveInteractionEventTypes.interactionCancelled,
+          ),
+          isTrue,
+        );
+        expect(
+          LiveInteractionEventTypes.isReconnectionCleanClose(
+            reconnectionRequested: true,
+            closeCode: 1000,
+          ),
+          isTrue,
+        );
+        expect(
+          LiveInteractionEventTypes.isReconnectionCleanClose(
+            reconnectionRequested: true,
+            closeCode: 1006,
+          ),
+          isFalse,
+        );
+        expect(
+          LiveInteractionEventTypes.isReconnectionCleanClose(
+            reconnectionRequested: true,
+            closeCode: 1000,
+            connectionError: StateError('boom'),
+          ),
+          isFalse,
+        );
+
+        // 3. ToolConfig.includeServerSideToolInvocations & ToolCall/ToolResponse camelCase toolType
+        const toolConfig = ToolConfig(
+          functionCallingConfig: {'mode': 'AUTO'},
+          retrievalConfig: {'latLng': {'latitude': 37.5, 'longitude': 127.0}},
+          includeServerSideToolInvocations: true,
+        );
+        expect(ToolConfig.fromJson(toolConfig.toJson()).toJson(), {
+          'function_calling_config': {'mode': 'AUTO'},
+          'retrieval_config': {
+            'latLng': {'latitude': 37.5, 'longitude': 127.0},
+          },
+          'include_server_side_tool_invocations': true,
+        });
+        expect(
+          ToolConfig.fromJson(const {
+            'functionCallingConfig': {'mode': 'ANY'},
+            'retrievalConfig': {'languageCode': 'ko'},
+            'includeServerSideToolInvocations': true,
+          }).includeServerSideToolInvocations,
+          isTrue,
+        );
+
+        final camelToolCall = ToolCall.fromJson(const {
+          'id': 'tc-1',
+          'toolType': 'GOOGLE_SEARCH_WEB',
+          'args': {'query': 'flutter'},
+        });
+        expect(camelToolCall.toolType, ToolType.GOOGLE_SEARCH_WEB);
+
+        final camelToolResponse = ToolResponse.fromJson(const {
+          'id': 'tc-1',
+          'toolType': 'GOOGLE_SEARCH_WEB',
+          'response': {'results': []},
+        });
+        expect(camelToolResponse.toolType, ToolType.GOOGLE_SEARCH_WEB);
+      },
+    );
   });
 }
 

@@ -1425,3 +1425,144 @@ class SpeakerConfig {
     if (textNormalization != null) 'text_normalization': textNormalization,
   };
 }
+
+
+/// A step representing mid-conversation developer instructions and dynamic
+/// tool updates in the Interactions API.
+class SystemInputStep {
+  /// Fixed step discriminator (`'system_input'`).
+  final String type;
+
+  /// Content parts of the system input step.
+  final List<Map<String, dynamic>>? content;
+
+  /// Optional tools dynamically added at this point in the conversation.
+  final List<Map<String, dynamic>>? addedTools;
+
+  /// Optional tools dynamically removed at this point in the conversation.
+  final List<Map<String, dynamic>>? removedTools;
+
+  /// Creates a [SystemInputStep].
+  const SystemInputStep({
+    this.type = 'system_input',
+    this.content,
+    this.addedTools,
+    this.removedTools,
+  });
+
+  /// Creates a [SystemInputStep] from a JSON map.
+  factory SystemInputStep.fromJson(Map<String, dynamic> json) {
+    final rawContent = json['content'];
+    final rawAdded = json['added_tools'] ?? json['addedTools'];
+    final rawRemoved = json['removed_tools'] ?? json['removedTools'];
+    List<Map<String, dynamic>>? toMapList(Object? raw) => raw is List
+        ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : null;
+    return SystemInputStep(
+      type: (json['type'] as String?) ?? 'system_input',
+      content: toMapList(rawContent),
+      addedTools: toMapList(rawAdded),
+      removedTools: toMapList(rawRemoved),
+    );
+  }
+
+  /// Serializes this [SystemInputStep] to a JSON map.
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'type': type,
+    if (content != null) 'content': content,
+    if (addedTools != null) 'added_tools': addedTools,
+    if (removedTools != null) 'removed_tools': removedTools,
+  };
+}
+
+/// Server wire event requesting client reconnection before closing the
+/// Live Interaction stream cleanly.
+class InteractionRequiresReconnectionEvent {
+  /// Fixed wire event discriminator (`'interaction.requires_reconnection'`).
+  final String eventType;
+
+  /// Creates an [InteractionRequiresReconnectionEvent].
+  const InteractionRequiresReconnectionEvent({
+    this.eventType = 'interaction.requires_reconnection',
+  });
+
+  /// Creates an [InteractionRequiresReconnectionEvent] from a JSON map.
+  factory InteractionRequiresReconnectionEvent.fromJson(
+    Map<String, dynamic> json,
+  ) => InteractionRequiresReconnectionEvent(
+    eventType:
+        (json['event_type'] ?? json['eventType']) as String? ??
+        'interaction.requires_reconnection',
+  );
+
+  /// Serializes this [InteractionRequiresReconnectionEvent] to a JSON map.
+  Map<String, dynamic> toJson() => <String, dynamic>{'event_type': eventType};
+}
+
+/// Wire event discriminators and connection-lifecycle helpers for Live
+/// Interactions streams.
+abstract final class LiveInteractionEventTypes {
+  /// Client event starting a new Live Interaction (`'interaction.create'`).
+  static const String interactionCreate = 'interaction.create';
+
+  /// Client event reconnecting to an existing Live Interaction
+  /// (`'interaction.connect'`).
+  static const String interactionConnect = 'interaction.connect';
+
+  /// Client event signaling half-close of input (`'interaction.complete'`).
+  static const String interactionComplete = 'interaction.complete';
+
+  /// Client event aborting an in-flight Live Interaction
+  /// (`'interaction.cancel'`).
+  static const String interactionCancel = 'interaction.cancel';
+
+  /// Client event requesting graceful disconnection
+  /// (`'interaction.disconnect'`).
+  static const String interactionDisconnect = 'interaction.disconnect';
+
+  /// Server event confirming creation (`'interaction.created'`).
+  static const String interactionCreated = 'interaction.created';
+
+  /// Server event confirming reconnection (`'interaction.connected'`).
+  static const String interactionConnected = 'interaction.connected';
+
+  /// Server event signaling completion (`'interaction.completed'`).
+  static const String interactionCompleted = 'interaction.completed';
+
+  /// Server event signaling cancellation (`'interaction.cancelled'`).
+  static const String interactionCancelled = 'interaction.cancelled';
+
+  /// Server event signaling cancellation with US spelling
+  /// (`'interaction.canceled'`).
+  static const String interactionCanceled = 'interaction.canceled';
+
+  /// Server event requesting reconnection (`'interaction.requires_reconnection'`).
+  static const String interactionRequiresReconnection =
+      'interaction.requires_reconnection';
+
+  /// Client world-setup event (`'world_setup'`).
+  static const String worldSetup = 'world_setup';
+
+  /// Client interactive user-action event (`'user_action'`).
+  static const String userAction = 'user_action';
+
+  /// Returns whether [eventType] is a terminal server lifecycle event.
+  ///
+  /// Only `'interaction.completed'`, `'interaction.canceled'`, and
+  /// `'interaction.cancelled'` are terminal; `'interaction.requires_reconnection'`
+  /// is not terminal.
+  static bool isTerminalServerEvent(String? eventType) =>
+      eventType == interactionCompleted ||
+      eventType == interactionCanceled ||
+      eventType == interactionCancelled;
+
+  /// Returns whether a WebSocket close with [closeCode] after
+  /// [reconnectionRequested] represents a clean server-requested reconnection
+  /// close (`code == 1000` and [connectionError] is `null`).
+  static bool isReconnectionCleanClose({
+    required bool reconnectionRequested,
+    required int closeCode,
+    Object? connectionError,
+  }) =>
+      reconnectionRequested && closeCode == 1000 && connectionError == null;
+}
