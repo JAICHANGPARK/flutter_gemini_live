@@ -20,7 +20,7 @@ import '../platform/runtime_info_stub.dart'
 /// per-request bearer credentials, populating `X-Server-Timeout`, and processing
 /// HTTP responses without leaking per-request headers into client defaults.
 class ApiClient {
-  static const _sdkVersion = '3.6.1';
+  static const _sdkVersion = '3.7.0';
 
   static final RegExp _charsetPattern = RegExp(
     r';\s*charset\s*=\s*"?([^\s;"]+)"?',
@@ -319,6 +319,32 @@ class ApiClient {
     }
   }
 
+  /// Returns whether an explicit API version was configured via [apiVersion],
+  /// [httpOptions], `GOOGLE_GENAI_API_VERSION`, or
+  /// [setDefaultGoogleAiApiVersion].
+  static bool hasConfiguredApiVersion({
+    String? apiVersion,
+    HttpOptions? httpOptions,
+    Map<String, String>? environmentOverride,
+  }) {
+    final optsVersion = httpOptions?.apiVersion?.trim();
+    if (optsVersion != null && optsVersion.isNotEmpty) {
+      return true;
+    }
+    final directVersion = apiVersion?.trim();
+    if (directVersion != null && directVersion.isNotEmpty) {
+      return true;
+    }
+    final rawEnv = environmentOverride != null
+        ? environmentOverride['GOOGLE_GENAI_API_VERSION']
+        : runtime_info.getEnvironmentVariable('GOOGLE_GENAI_API_VERSION');
+    if (rawEnv != null && rawEnv.trim().isNotEmpty) {
+      return true;
+    }
+    final override = _defaultGoogleAiApiVersionOverride?.trim();
+    return override != null && override.isNotEmpty;
+  }
+
   /// Resolves the effective default API version from the
   /// `GOOGLE_GENAI_API_VERSION` environment variable, any override configured
   /// via [setDefaultGoogleAiApiVersion], or [fallback].
@@ -380,6 +406,11 @@ class ApiClient {
   /// Optional bearer token and quota project credentials resolved per request.
   final GenAICredentials? credentials;
 
+  /// Whether no explicit API version was configured via [httpOptions],
+  /// `apiVersion`, `GOOGLE_GENAI_API_VERSION`, or
+  /// [setDefaultGoogleAiApiVersion].
+  final bool isDefaultApiVersion;
+
   /// The underlying HTTP client for making network requests.
   final http.Client _httpClient;
 
@@ -399,6 +430,10 @@ class ApiClient {
        baseUrl = baseUrl ?? httpOptions?.baseUrl,
        apiVersion =
            httpOptions?.apiVersion ?? apiVersion ?? resolveDefaultApiVersion(),
+       isDefaultApiVersion = !hasConfiguredApiVersion(
+         apiVersion: apiVersion,
+         httpOptions: httpOptions,
+       ),
        headers = (headers != null || httpOptions?.headers != null)
            ? Map<String, String>.unmodifiable(<String, String>{
                ...?httpOptions?.headers,
@@ -537,7 +572,7 @@ class ApiClient {
   ///
   /// Retries HTTP responses whose status code is in
   /// [HttpRetryOptions.effectiveHttpStatusCodes] (default: `408`, `429`, `500`,
-  /// `502`, `503`, `504`), [TimeoutException]s, and transient
+  /// `502`, `503`, `504`, `529`), [TimeoutException]s, and transient
   /// [http.ClientException] transport failures (including network failures
   /// raised during credential token refresh).
   static bool isRetryableError(Object error, HttpRetryOptions options) {

@@ -119,6 +119,11 @@ class GoogleGenAI {
   /// or pass a custom logging function.
   final void Function(String message)? logger;
 
+  /// Whether no explicit API version was configured via [httpOptions],
+  /// `apiVersion`, `GOOGLE_GENAI_API_VERSION`, or
+  /// [ApiClient.setDefaultGoogleAiApiVersion].
+  final bool isDefaultApiVersion;
+
   /// Creates a new instance of the [GoogleGenAI] client.
   ///
   /// [apiKey] is your Google AI API key. When omitted, the `GEMINI_API_KEY` or
@@ -143,7 +148,11 @@ class GoogleGenAI {
        apiVersion =
            _parseHttpOptions(httpOptions)?.apiVersion ??
            apiVersion ??
-           ApiClient.resolveDefaultApiVersion() {
+           ApiClient.resolveDefaultApiVersion(),
+       isDefaultApiVersion = !ApiClient.hasConfiguredApiVersion(
+         apiVersion: apiVersion,
+         httpOptions: _parseHttpOptions(httpOptions),
+       ) {
     // Initialize the internal API client with the provided credentials and HTTP client.
     _apiClient = ApiClient(
       apiKey: this.apiKey,

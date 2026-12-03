@@ -82,6 +82,10 @@ class GenerationConfig {
   final AudioTranscriptionConfig? audioTranscriptionConfig;
   final Map<String, String>? labels;
 
+  /// Whether arguments of a single function call stream out in multiple delta
+  /// pieces when streaming responses.
+  final bool? streamFunctionCallArguments;
+
   GenerationConfig({
     this.temperature,
     this.topK,
@@ -96,6 +100,7 @@ class GenerationConfig {
     this.translationConfig,
     this.audioTranscriptionConfig,
     this.labels,
+    this.streamFunctionCallArguments,
   });
 
   /// Deprecated alias for [translationConfig].
@@ -103,7 +108,13 @@ class GenerationConfig {
   TranslationConfig? get streamTranslationConfig => translationConfig;
 
   factory GenerationConfig.fromJson(Map<String, dynamic> json) =>
-      _$GenerationConfigFromJson(json);
+      _$GenerationConfigFromJson({
+        ...json,
+        if (!json.containsKey('stream_function_call_arguments') &&
+            json.containsKey('streamFunctionCallArguments'))
+          'stream_function_call_arguments':
+              json['streamFunctionCallArguments'],
+      });
 
   Map<String, dynamic> toJson() => _$GenerationConfigToJson(this);
 }
@@ -677,6 +688,7 @@ class HttpRetryOptions {
     502,
     503,
     504,
+    529,
   ];
 
   /// Maximum number of attempts, including the initial request.

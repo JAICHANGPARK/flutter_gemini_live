@@ -590,6 +590,8 @@ GenerationConfig _$GenerationConfigFromJson(Map<String, dynamic> json) =>
       labels: (json['labels'] as Map<String, dynamic>?)?.map(
         (k, e) => MapEntry(k, e as String),
       ),
+      streamFunctionCallArguments:
+          json['stream_function_call_arguments'] as bool?,
     );
 
 Map<String, dynamic> _$GenerationConfigToJson(GenerationConfig instance) =>
@@ -609,6 +611,7 @@ Map<String, dynamic> _$GenerationConfigToJson(GenerationConfig instance) =>
       'translation_config': ?instance.translationConfig,
       'audio_transcription_config': ?instance.audioTranscriptionConfig,
       'labels': ?instance.labels,
+      'stream_function_call_arguments': ?instance.streamFunctionCallArguments,
     };
 
 const _$ModalityEnumMap = {

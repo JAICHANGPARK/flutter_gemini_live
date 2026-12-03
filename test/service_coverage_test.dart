@@ -410,9 +410,9 @@ void main() {
         expect(seenHeaders['x-goog-api-key'], 'plain-key');
         expect(
           seenHeaders['x-goog-api-client'],
-          'google-genai-sdk/3.6.1 dart/9.9',
+          'google-genai-sdk/3.7.0 dart/9.9',
         );
-        expect(seenHeaders['user-agent'], 'google-genai-sdk/3.6.1 dart/9.9');
+        expect(seenHeaders['user-agent'], 'google-genai-sdk/3.7.0 dart/9.9');
 
         final sentSetup =
             jsonDecode(channel.sentMessages.single as String)
@@ -2338,7 +2338,7 @@ void main() {
           ['x-goog-api-client'],
         );
         expect(mixedHeaders['user-agent'], contains('first/1 second/2'));
-        expect(mixedHeaders['user-agent'], contains('google-genai-sdk/3.6.1'));
+        expect(mixedHeaders['user-agent'], contains('google-genai-sdk/3.7.0'));
         expect(
           'first/1'.allMatches(mixedHeaders['user-agent']!).length,
           1,
@@ -3337,6 +3337,129 @@ void main() {
           'response': {'results': []},
         });
         expect(camelToolResponse.toolType, ToolType.GOOGLE_SEARCH_WEB);
+      },
+    );
+
+    test(
+      'Upstream 2026-12-03 (v3.7.0) parity: HTTP 529 default retry & ApiServerError, GenerationConfig.streamFunctionCallArguments, and isDefaultApiVersion',
+      () async {
+        // 1. HTTP 529 & 429 are retried by default, and exhausted 529 throws ApiServerError
+        expect(HttpRetryOptions.defaultHttpStatusCodes, containsAll([429, 529]));
+
+        var retry529Attempts = 0;
+        final retry529Recorder = RecordingHttpClient(
+          responder: (request) async {
+            retry529Attempts += 1;
+            if (retry529Attempts == 1) {
+              return http.Response(
+                '{"error":{"code":529,"message":"overloaded"}}',
+                529,
+                headers: const {'content-type': 'application/json'},
+              );
+            }
+            if (retry529Attempts == 2) {
+              return http.Response(
+                '{"error":{"code":429,"message":"rate limited"}}',
+                429,
+                headers: const {'content-type': 'application/json'},
+              );
+            }
+            return http.Response(
+              '{"ok":true}',
+              200,
+              headers: const {'content-type': 'application/json'},
+            );
+          },
+        );
+        final retry529Client = ApiClient(
+          apiKey: 'test-key',
+          httpClient: retry529Recorder,
+          httpOptions: HttpOptions(
+            retryOptions: const HttpRetryOptions(
+              attempts: 4,
+              initialDelay: 0.0,
+              jitter: 0.0,
+            ).toJson(),
+          ),
+        );
+        expect(await retry529Client.get('models'), {'ok': true});
+        expect(retry529Attempts, 3);
+        retry529Client.close();
+
+        final exhausted529Client = ApiClient(
+          apiKey: 'test-key',
+          httpClient: RecordingHttpClient(
+            responder: (request) async => http.Response(
+              '{"error":{"code":529,"message":"still overloaded"}}',
+              529,
+              headers: const {'content-type': 'application/json'},
+            ),
+          ),
+          httpOptions: HttpOptions(
+            retryOptions: const HttpRetryOptions(
+              attempts: 2,
+              initialDelay: 0.0,
+              jitter: 0.0,
+            ).toJson(),
+          ),
+        );
+        await expectLater(
+          () => exhausted529Client.get('models'),
+          throwsA(
+            isA<ApiServerError>().having(
+              (e) => e.statusCode,
+              'statusCode',
+              529,
+            ),
+          ),
+        );
+        exhausted529Client.close();
+
+        // 2. GenerationConfig.streamFunctionCallArguments
+        final genConfig = GenerationConfig(streamFunctionCallArguments: true);
+        expect(genConfig.toJson()['stream_function_call_arguments'], isTrue);
+        expect(
+          GenerationConfig.fromJson(
+            genConfig.toJson(),
+          ).streamFunctionCallArguments,
+          isTrue,
+        );
+        expect(
+          GenerationConfig.fromJson(const {
+            'streamFunctionCallArguments': false,
+          }).streamFunctionCallArguments,
+          isFalse,
+        );
+
+        // 3. isDefaultApiVersion on ApiClient & GoogleGenAI
+        final defaultGenAI = GoogleGenAI(apiKey: 'test-key');
+        expect(defaultGenAI.isDefaultApiVersion, isTrue);
+        defaultGenAI.close();
+
+        final configuredByParam = GoogleGenAI(
+          apiKey: 'test-key',
+          apiVersion: 'v1',
+        );
+        expect(configuredByParam.isDefaultApiVersion, isFalse);
+        configuredByParam.close();
+
+        final configuredByOpts = ApiClient(
+          apiKey: 'test-key',
+          httpOptions: const HttpOptions(apiVersion: 'v1alpha'),
+        );
+        expect(configuredByOpts.isDefaultApiVersion, isFalse);
+        configuredByOpts.close();
+
+        expect(
+          ApiClient.hasConfiguredApiVersion(
+            environmentOverride: const {'GOOGLE_GENAI_API_VERSION': 'beta'},
+          ),
+          isTrue,
+        );
+        expect(
+          ApiClient.hasConfiguredApiVersion(environmentOverride: const {}),
+          isFalse,
+        );
       },
     );
   });

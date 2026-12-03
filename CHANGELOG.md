@@ -1,3 +1,15 @@
+## 2026.12.3
+
+### Added & Fixed (Upstream Parity with `js-genai` 3.7.0 & `python-genai` 3.7.0)
+- **Default HTTP `529` Retry & Server Error Handling (`HttpRetryOptions`, `ApiClient`)**:
+  - Added HTTP `529` (Overloaded) to `HttpRetryOptions.defaultHttpStatusCodes` (`408, 429, 500, 502, 503, 504, 529`) so `ApiClient` automatically retries transient `529` responses by default and surfaces exhausted `529` responses as `ApiServerError`.
+- **Streamed Function Call Arguments (`GenerationConfig.streamFunctionCallArguments`)**:
+  - Added `streamFunctionCallArguments` (`stream_function_call_arguments` / `streamFunctionCallArguments`) to `GenerationConfig` to control streaming function call argument delta emission.
+- **Default API Version Detection (`GoogleGenAI.isDefaultApiVersion`, `ApiClient.isDefaultApiVersion`)**:
+  - Added `isDefaultApiVersion` on `GoogleGenAI` and `ApiClient` (backed by `ApiClient.hasConfiguredApiVersion()`) to report whether the client is using the SDK's default API version without explicit `apiVersion`, `httpOptions.apiVersion`, or `GOOGLE_GENAI_API_VERSION` configuration.
+- **SDK Client Telemetry Alignment (`3.7.0`)**:
+  - Updated `google-genai-sdk` telemetry headers across `ApiClient`, `LiveService`, and `LiveMusicService` to `3.7.0`.
+
 ## 2026.12.2
 
 ### Added & Fixed (Upstream Parity with `js-genai` & `python-genai`)
