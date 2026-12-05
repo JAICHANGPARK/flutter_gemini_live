@@ -384,6 +384,8 @@ class UsageMetadata {
   final List<ModalityTokenCount>? responseTokensDetails;
   final List<ModalityTokenCount>? toolUsePromptTokensDetails;
   final TrafficType? trafficType;
+
+  /// Output only. Service tier of the request.
   final ServiceTier? serviceTier;
 
   UsageMetadata({
@@ -402,84 +404,90 @@ class UsageMetadata {
     this.serviceTier,
   });
 
-  factory UsageMetadata.fromJson(Map<String, dynamic> json) =>
-      _$UsageMetadataFromJson({
-        ...json,
-        if (!json.containsKey('initialPromptTokenCount') &&
-            (json.containsKey('initial_prompt_token_count') ||
-                json.containsKey('initialInputTokens') ||
-                json.containsKey('initial_input_tokens')))
-          'initialPromptTokenCount':
-              json['initial_prompt_token_count'] ??
-              json['initialInputTokens'] ??
-              json['initial_input_tokens'],
-        if (!json.containsKey('promptTokenCount') &&
-            (json.containsKey('prompt_token_count') ||
-                json.containsKey('total_input_tokens')))
-          'promptTokenCount':
-              json['prompt_token_count'] ?? json['total_input_tokens'],
-        if (!json.containsKey('cachedContentTokenCount') &&
-            (json.containsKey('cached_content_token_count') ||
-                json.containsKey('total_cached_tokens')))
-          'cachedContentTokenCount':
-              json['cached_content_token_count'] ?? json['total_cached_tokens'],
-        if (!json.containsKey('responseTokenCount') &&
-            (json.containsKey('response_token_count') ||
-                json.containsKey('candidatesTokenCount') ||
-                json.containsKey('candidates_token_count') ||
-                json.containsKey('total_output_tokens')))
-          'responseTokenCount':
-              json['response_token_count'] ??
-              json['candidatesTokenCount'] ??
-              json['candidates_token_count'] ??
-              json['total_output_tokens'],
-        if (!json.containsKey('toolUsePromptTokenCount') &&
-            (json.containsKey('tool_use_prompt_token_count') ||
-                json.containsKey('total_tool_use_tokens')))
-          'toolUsePromptTokenCount':
-              json['tool_use_prompt_token_count'] ??
-              json['total_tool_use_tokens'],
-        if (!json.containsKey('thoughtsTokenCount') &&
-            (json.containsKey('thoughts_token_count') ||
-                json.containsKey('total_thought_tokens')))
-          'thoughtsTokenCount':
-              json['thoughts_token_count'] ?? json['total_thought_tokens'],
-        if (!json.containsKey('totalTokenCount') &&
-            (json.containsKey('total_token_count') ||
-                json.containsKey('total_tokens')))
-          'totalTokenCount':
-              json['total_token_count'] ?? json['total_tokens'],
-        if (!json.containsKey('promptTokensDetails') &&
-            (json.containsKey('prompt_tokens_details') ||
-                json.containsKey('input_tokens_by_modality')))
-          'promptTokensDetails':
-              json['prompt_tokens_details'] ?? json['input_tokens_by_modality'],
-        if (!json.containsKey('cacheTokensDetails') &&
-            (json.containsKey('cache_tokens_details') ||
-                json.containsKey('cached_tokens_by_modality')))
-          'cacheTokensDetails':
-              json['cache_tokens_details'] ?? json['cached_tokens_by_modality'],
-        if (!json.containsKey('responseTokensDetails') &&
-            (json.containsKey('response_tokens_details') ||
-                json.containsKey('candidatesTokensDetails') ||
-                json.containsKey('candidates_tokens_details') ||
-                json.containsKey('output_tokens_by_modality')))
-          'responseTokensDetails':
-              json['response_tokens_details'] ??
-              json['candidatesTokensDetails'] ??
-              json['candidates_tokens_details'] ??
-              json['output_tokens_by_modality'],
-        if (!json.containsKey('toolUsePromptTokensDetails') &&
-            (json.containsKey('tool_use_prompt_tokens_details') ||
-                json.containsKey('tool_use_tokens_by_modality')))
-          'toolUsePromptTokensDetails':
-              json['tool_use_prompt_tokens_details'] ??
-              json['tool_use_tokens_by_modality'],
-        if (!json.containsKey('trafficType') && json.containsKey('traffic_type'))
-          'trafficType': json['traffic_type'],
-        if (!json.containsKey('serviceTier') && json.containsKey('service_tier'))
-          'serviceTier': json['service_tier'],
-      });
+  factory UsageMetadata.fromJson(Map<String, dynamic> json) {
+    final hasServiceTier =
+        json.containsKey('serviceTier') || json.containsKey('service_tier');
+    final rawServiceTier = json['serviceTier'] ?? json['service_tier'];
+    final normalizedServiceTier = rawServiceTier is String
+        ? rawServiceTier.toLowerCase()
+        : rawServiceTier;
+    return _$UsageMetadataFromJson({
+      ...json,
+      if (!json.containsKey('initialPromptTokenCount') &&
+          (json.containsKey('initial_prompt_token_count') ||
+              json.containsKey('initialInputTokens') ||
+              json.containsKey('initial_input_tokens')))
+        'initialPromptTokenCount':
+            json['initial_prompt_token_count'] ??
+            json['initialInputTokens'] ??
+            json['initial_input_tokens'],
+      if (!json.containsKey('promptTokenCount') &&
+          (json.containsKey('prompt_token_count') ||
+              json.containsKey('total_input_tokens')))
+        'promptTokenCount':
+            json['prompt_token_count'] ?? json['total_input_tokens'],
+      if (!json.containsKey('cachedContentTokenCount') &&
+          (json.containsKey('cached_content_token_count') ||
+              json.containsKey('total_cached_tokens')))
+        'cachedContentTokenCount':
+            json['cached_content_token_count'] ?? json['total_cached_tokens'],
+      if (!json.containsKey('responseTokenCount') &&
+          (json.containsKey('response_token_count') ||
+              json.containsKey('candidatesTokenCount') ||
+              json.containsKey('candidates_token_count') ||
+              json.containsKey('total_output_tokens')))
+        'responseTokenCount':
+            json['response_token_count'] ??
+            json['candidatesTokenCount'] ??
+            json['candidates_token_count'] ??
+            json['total_output_tokens'],
+      if (!json.containsKey('toolUsePromptTokenCount') &&
+          (json.containsKey('tool_use_prompt_token_count') ||
+              json.containsKey('total_tool_use_tokens')))
+        'toolUsePromptTokenCount':
+            json['tool_use_prompt_token_count'] ??
+            json['total_tool_use_tokens'],
+      if (!json.containsKey('thoughtsTokenCount') &&
+          (json.containsKey('thoughts_token_count') ||
+              json.containsKey('total_thought_tokens')))
+        'thoughtsTokenCount':
+            json['thoughts_token_count'] ?? json['total_thought_tokens'],
+      if (!json.containsKey('totalTokenCount') &&
+          (json.containsKey('total_token_count') ||
+              json.containsKey('total_tokens')))
+        'totalTokenCount':
+            json['total_token_count'] ?? json['total_tokens'],
+      if (!json.containsKey('promptTokensDetails') &&
+          (json.containsKey('prompt_tokens_details') ||
+              json.containsKey('input_tokens_by_modality')))
+        'promptTokensDetails':
+            json['prompt_tokens_details'] ?? json['input_tokens_by_modality'],
+      if (!json.containsKey('cacheTokensDetails') &&
+          (json.containsKey('cache_tokens_details') ||
+              json.containsKey('cached_tokens_by_modality')))
+        'cacheTokensDetails':
+            json['cache_tokens_details'] ?? json['cached_tokens_by_modality'],
+      if (!json.containsKey('responseTokensDetails') &&
+          (json.containsKey('response_tokens_details') ||
+              json.containsKey('candidatesTokensDetails') ||
+              json.containsKey('candidates_tokens_details') ||
+              json.containsKey('output_tokens_by_modality')))
+        'responseTokensDetails':
+            json['response_tokens_details'] ??
+            json['candidatesTokensDetails'] ??
+            json['candidates_tokens_details'] ??
+            json['output_tokens_by_modality'],
+      if (!json.containsKey('toolUsePromptTokensDetails') &&
+          (json.containsKey('tool_use_prompt_tokens_details') ||
+              json.containsKey('tool_use_tokens_by_modality')))
+        'toolUsePromptTokensDetails':
+            json['tool_use_prompt_tokens_details'] ??
+            json['tool_use_tokens_by_modality'],
+      if (!json.containsKey('trafficType') && json.containsKey('traffic_type'))
+        'trafficType': json['traffic_type'],
+      if (hasServiceTier) 'serviceTier': normalizedServiceTier,
+    });
+  }
 
   /// Merges this [UsageMetadata] with [other] across continuation hops.
   ///

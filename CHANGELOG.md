@@ -1,3 +1,14 @@
+## 2026.12.5
+
+### Added & Fixed (Upstream Parity with `js-genai` & `python-genai`)
+- **`UsageMetadata.serviceTier` & `GeminiTokenUsageTracker.serviceTier` (`UsageMetadata`, `GeminiTokenUsageTracker`)**:
+  - Updated `UsageMetadata.fromJson()` to normalize `serviceTier` / `service_tier` values case-insensitively (`'unspecified'`, `'flex'`, `'standard'`, `'priority'`, `'deferred'`), matching upstream `GenerateContentResponseUsageMetadata.service_tier`.
+  - Exposed `GeminiTokenUsageTracker.serviceTier` (updated on `recordUsage()` and cleared on `reset()`) so UI and telemetry listeners can observe the active service tier.
+- **Interactions & Decisions Inline Binary `data` Encoding (`encodeBase64FileInput`, `ImageContent`, `DocumentContent`, `AudioContent`, `VideoContent`, `CreateDecisionRequest`)**:
+  - Added `encodeBase64FileInput()` to convert raw binary byte inputs (`List<int>`, `Uint8List`, `ByteData`, and byte-oriented `TypedData`) to standard base64 ASCII strings while passing pre-encoded base64 `String`s through unchanged.
+  - Added typed Interactions & Decisions media content models (`ImageContent`, `DocumentContent`, `AudioContent`, `VideoContent`) with `.fromBytes()`, `.bytes`, `.fromJson()`, and `.toJson()`, and updated `WorldReferenceImage.fromJson()` to use `encodeBase64FileInput()`.
+  - Updated `CreateDecisionRequest.toJson()` and `DecisionQuestion.toJson()` (`NoulQuestion`, `ChoiceQuestion`, `ScoreQuestion`) to recursively normalize inline media blocks and raw binary `data` buffers into base64-encoded JSON payloads.
+
 ## 2026.12.3
 
 ### Added & Fixed (Upstream Parity with `js-genai` 3.7.0 & `python-genai` 3.7.0)

@@ -3462,6 +3462,209 @@ void main() {
         );
       },
     );
+
+    test(
+      'Upstream 2026-12-05 parity: UsageMetadata.serviceTier case-insensitive parsing, GeminiTokenUsageTracker.serviceTier, and Interactions/Decisions inline binary data encoding',
+      () async {
+        // 1. UsageMetadata.serviceTier case-insensitive parsing (camelCase & snake_case)
+        expect(
+          UsageMetadata.fromJson(const {'serviceTier': 'PRIORITY'}).serviceTier,
+          ServiceTier.PRIORITY,
+        );
+        expect(
+          UsageMetadata.fromJson(const {'service_tier': 'STANDARD'}).serviceTier,
+          ServiceTier.STANDARD,
+        );
+        expect(
+          UsageMetadata.fromJson(const {'service_tier': 'flex'}).serviceTier,
+          ServiceTier.FLEX,
+        );
+        expect(
+          UsageMetadata.fromJson(const {'serviceTier': 'DEFERRED'}).serviceTier,
+          ServiceTier.DEFERRED,
+        );
+        expect(
+          UsageMetadata.fromJson(const {'service_tier': 'unspecified'}).serviceTier,
+          ServiceTier.UNSPECIFIED,
+        );
+        expect(UsageMetadata.fromJson(const {}).serviceTier, isNull);
+
+        // 2. GeminiTokenUsageTracker tracks serviceTier and resets it
+        final tracker = GeminiTokenUsageTracker();
+        var notifications = 0;
+        tracker.addListener(() => notifications += 1);
+        expect(tracker.serviceTier, isNull);
+
+        tracker.recordUsage(
+          UsageMetadata.fromJson(const {
+            'promptTokenCount': 10,
+            'responseTokenCount': 5,
+            'totalTokenCount': 15,
+            'service_tier': 'PRIORITY',
+          }),
+        );
+        expect(tracker.serviceTier, ServiceTier.PRIORITY);
+        expect(notifications, 1);
+
+        tracker.reset();
+        expect(tracker.serviceTier, isNull);
+
+        // 3. encodeBase64FileInput with bytes, Uint8List, ByteData slice, String, and edge cases
+        final rawBytes = <int>[0x00, 0xfb, 0xff, 0xfe, 0x89, 0x50, 0x4e, 0x47];
+        final encodedBytes = base64Encode(rawBytes);
+        expect(encodeBase64FileInput(null), isNull);
+        expect(encodeBase64FileInput(encodedBytes), encodedBytes);
+        expect(encodeBase64FileInput(rawBytes), encodedBytes);
+        expect(encodeBase64FileInput(Uint8List.fromList(rawBytes)), encodedBytes);
+
+        final paddedBuffer = Uint8List.fromList([0xaa, ...rawBytes, 0xbb]);
+        final slicedView = ByteData.sublistView(paddedBuffer, 1, 1 + rawBytes.length);
+        expect(encodeBase64FileInput(slicedView), encodedBytes);
+
+        // Base64-looking raw bytes are still encoded rather than passed through
+        expect(encodeBase64FileInput(utf8.encode('YWJj')), 'WVdKag==');
+        expect(encodeBase64FileInput(const <int>[]), '');
+        expect(() => encodeBase64FileInput(Int32List(2)), throwsArgumentError);
+
+        // 4. ImageContent, DocumentContent, AudioContent, VideoContent round-trips
+        final image = ImageContent.fromBytes(
+          bytes: Uint8List.fromList(rawBytes),
+          mimeType: 'image/png',
+          resolution: 'MEDIA_RESOLUTION_HIGH',
+        );
+        expect(image.data, encodedBytes);
+        expect(image.bytes, Uint8List.fromList(rawBytes));
+        expect(ImageContent.fromJson(image.toJson()).toJson(), {
+          'type': 'image',
+          'data': encodedBytes,
+          'mime_type': 'image/png',
+          'resolution': 'MEDIA_RESOLUTION_HIGH',
+        });
+
+        final doc = DocumentContent(
+          data: slicedView,
+          mimeType: 'application/pdf',
+          processing: const DocumentStaticMediaProcessing(
+            pageOptions: PageProcessingOptions(
+              contentLayers: [PageContentLayer.pageText],
+              startPage: 1,
+              endPage: 3,
+            ),
+          ),
+        );
+        expect(doc.data, encodedBytes);
+        expect(DocumentContent.fromJson(doc.toJson()).toJson(), {
+          'type': 'document',
+          'data': encodedBytes,
+          'mime_type': 'application/pdf',
+          'processing': {
+            'type': 'static',
+            'page_options': {
+              'content_layers': ['page_text'],
+              'start_page': 1,
+              'end_page': 3,
+            },
+          },
+        });
+
+        final audio = AudioContent(
+          data: rawBytes,
+          mimeType: 'audio/wav',
+          channels: 1,
+          sampleRate: 16000,
+          processing: const AudioStaticMediaProcessing(
+            startOffset: '0s',
+            endOffset: '5s',
+          ),
+        );
+        expect(AudioContent.fromJson(audio.toJson()).toJson(), {
+          'type': 'audio',
+          'channels': 1,
+          'data': encodedBytes,
+          'mime_type': 'audio/wav',
+          'processing': {
+            'type': 'static',
+            'start_offset': '0s',
+            'end_offset': '5s',
+          },
+          'sample_rate': 16000,
+        });
+
+        final video = VideoContent(
+          data: encodedBytes,
+          mimeType: 'video/mp4',
+          name: 'clip',
+          processing: const StaticMediaProcessing(
+            contentLayers: [VideoContentLayer.frames],
+            fps: 1.0,
+          ),
+        );
+        expect(VideoContent.fromJson(video.toJson()).toJson(), {
+          'type': 'video',
+          'data': encodedBytes,
+          'mime_type': 'video/mp4',
+          'name': 'clip',
+          'processing': {
+            'type': 'static',
+            'content_layers': ['frames'],
+            'fps': 1.0,
+          },
+        });
+
+        // 5. DecisionsService.create sends inline binary data as base64 ASCII strings
+        final recorder = RecordingHttpClient(
+          responder: (request) async => http.Response(
+            jsonEncode({
+              'answers': {
+                'has_diagram': {
+                  'type': 'noul',
+                  'noul': 0.92,
+                  'confidence': 0.92,
+                },
+              },
+            }),
+            200,
+            headers: const {'content-type': 'application/json'},
+          ),
+        );
+        final client = GoogleGenAI(apiKey: 'test-key', httpClient: recorder);
+        final decisionResponse = await client.decisions.create(
+          CreateDecisionRequest(
+            model: 'decisions-prerelease',
+            input: [
+              ImageContent(data: rawBytes, mimeType: 'image/png'),
+              {
+                'type': 'document',
+                'data': Uint8List.fromList(rawBytes),
+                'mime_type': 'application/pdf',
+              },
+              {'type': 'text', 'text': 'Describe these files.'},
+            ],
+            questions: {
+              'has_diagram': const NoulQuestion(
+                instructions: 'Does the input contain a diagram?',
+              ),
+            },
+          ),
+        );
+        expect(
+          (decisionResponse.answers?['has_diagram'] as NoulAnswer).noul,
+          0.92,
+        );
+        final sentBody =
+            jsonDecode(recorder.requests.single.body) as Map<String, dynamic>;
+        expect(sentBody['input'], [
+          {'type': 'image', 'data': encodedBytes, 'mime_type': 'image/png'},
+          {
+            'type': 'document',
+            'data': encodedBytes,
+            'mime_type': 'application/pdf',
+          },
+          {'type': 'text', 'text': 'Describe these files.'},
+        ]);
+        client.close();
+      },
+    );
   });
 }
 

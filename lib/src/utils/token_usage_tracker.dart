@@ -145,6 +145,7 @@ class GeminiTokenUsageTracker extends ChangeNotifier {
   int _imageInputTokens = 0;
   int _textInputTokens = 0;
   int _textOutputTokens = 0;
+  ServiceTier? _serviceTier;
 
   /// Creates a token usage tracker for monitoring session consumption.
   GeminiTokenUsageTracker({
@@ -191,6 +192,9 @@ class GeminiTokenUsageTracker extends ChangeNotifier {
 
   /// Text output tokens generated.
   int get textOutputTokens => _textOutputTokens;
+
+  /// The latest service tier reported by the server in [UsageMetadata], if any.
+  ServiceTier? get serviceTier => _serviceTier;
 
   /// Records token usage from a top-level [LiveServerMessage].
   void recordMessage(LiveServerMessage message) {
@@ -275,6 +279,11 @@ class GeminiTokenUsageTracker extends ChangeNotifier {
       }
     }
 
+    if (usage.serviceTier != null && usage.serviceTier != _serviceTier) {
+      _serviceTier = usage.serviceTier;
+      changed = true;
+    }
+
     if (changed) {
       notifyListeners();
     }
@@ -295,6 +304,7 @@ class GeminiTokenUsageTracker extends ChangeNotifier {
     _imageInputTokens = 0;
     _textInputTokens = 0;
     _textOutputTokens = 0;
+    _serviceTier = null;
     notifyListeners();
   }
 

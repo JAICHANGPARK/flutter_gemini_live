@@ -1238,14 +1238,11 @@ class WorldReferenceImage {
   /// Creates a [WorldReferenceImage] from a JSON map.
   ///
   /// Accepts `data` as either a base64-encoded [String] or raw binary bytes
-  /// (`List<int>`), base64-encoding raw bytes automatically.
+  /// (`List<int>`, `Uint8List`, `ByteData`), base64-encoding raw bytes
+  /// automatically.
   factory WorldReferenceImage.fromJson(Map<String, dynamic> json) {
-    final rawData = json['data'];
-    final encodedData = rawData is List<int>
-        ? base64Encode(rawData)
-        : rawData as String?;
     return WorldReferenceImage(
-      data: encodedData,
+      data: encodeBase64FileInput(json['data']),
       mimeType: (json['mime_type'] ?? json['mimeType']) as String?,
       uri: json['uri'] as String?,
     );
@@ -1565,4 +1562,379 @@ abstract final class LiveInteractionEventTypes {
     Object? connectionError,
   }) =>
       reconnectionRequested && closeCode == 1000 && connectionError == null;
+}
+
+// ============================================================================
+// Interactions & Decisions Inline Media Content Models
+// ============================================================================
+
+/// Converts raw binary byte inputs into a standard base64 ASCII string,
+/// while passing pre-encoded base64 [String] values through unchanged.
+///
+/// Accepts `null`, a pre-encoded base64 [String], [Uint8List], [ByteData],
+/// byte-oriented [TypedData] (`elementSizeInBytes == 1`), or `List<int>`.
+/// Raw byte inputs are always base64-encoded even if they resemble ASCII
+/// base64 text. Throws [ArgumentError] for non-byte [TypedData] (such as
+/// [Int32List]) or unsupported input types.
+String? encodeBase64FileInput(Object? value) {
+  if (value == null) return null;
+  if (value is String) return value;
+  if (value is Uint8List) return base64Encode(value);
+  if (value is ByteData) {
+    return base64Encode(
+      value.buffer.asUint8List(value.offsetInBytes, value.lengthInBytes),
+    );
+  }
+  if (value is TypedData) {
+    if (value.elementSizeInBytes != 1) {
+      throw ArgumentError.value(
+        value,
+        'value',
+        'Expected a byte-oriented TypedData buffer (elementSizeInBytes == 1).',
+      );
+    }
+    return base64Encode(
+      value.buffer.asUint8List(value.offsetInBytes, value.lengthInBytes),
+    );
+  }
+  if (value is List<int>) {
+    return base64Encode(value);
+  }
+  throw ArgumentError.value(
+    value,
+    'value',
+    'Expected a base64 String or raw binary bytes (List<int>, Uint8List, ByteData).',
+  );
+}
+
+/// An image content block for the Interactions and Decisions APIs.
+class ImageContent {
+  /// Fixed content block discriminator (`'image'`).
+  final String type;
+
+  /// Optional base64-encoded image content.
+  final String? data;
+
+  /// Optional MIME type of the image (for example, `'image/png'`).
+  final String? mimeType;
+
+  /// Optional media sampling resolution.
+  final String? resolution;
+
+  /// Optional URI referencing the image.
+  final String? uri;
+
+  /// Creates an [ImageContent] block.
+  ///
+  /// [data] may be a pre-encoded base64 [String] or raw binary bytes
+  /// (`List<int>`, `Uint8List`, `ByteData`), which are base64-encoded
+  /// automatically via [encodeBase64FileInput].
+  ImageContent({
+    Object? data,
+    this.mimeType,
+    this.resolution,
+    this.uri,
+    this.type = 'image',
+  }) : data = encodeBase64FileInput(data);
+
+  /// Creates an [ImageContent] block by base64-encoding raw [bytes].
+  factory ImageContent.fromBytes({
+    required List<int> bytes,
+    String? mimeType,
+    String? resolution,
+    String? uri,
+  }) => ImageContent(
+    data: bytes,
+    mimeType: mimeType,
+    resolution: resolution,
+    uri: uri,
+  );
+
+  /// Decodes the base64 [data] payload into raw bytes, if present.
+  Uint8List? get bytes => data == null ? null : base64Decode(data!);
+
+  /// Creates an [ImageContent] from a JSON map.
+  factory ImageContent.fromJson(Map<String, dynamic> json) => ImageContent(
+    type: (json['type'] as String?) ?? 'image',
+    data: json['data'],
+    mimeType: (json['mime_type'] ?? json['mimeType']) as String?,
+    resolution: json['resolution'] as String?,
+    uri: json['uri'] as String?,
+  );
+
+  /// Serializes this [ImageContent] to a JSON map.
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'type': type,
+    if (data != null) 'data': data,
+    if (mimeType != null) 'mime_type': mimeType,
+    if (resolution != null) 'resolution': resolution,
+    if (uri != null) 'uri': uri,
+  };
+}
+
+/// A document content block for the Interactions and Decisions APIs.
+class DocumentContent {
+  /// Fixed content block discriminator (`'document'`).
+  final String type;
+
+  /// Optional base64-encoded document content.
+  final String? data;
+
+  /// Optional MIME type of the document (for example, `'application/pdf'`).
+  final String? mimeType;
+
+  /// Optional processing options (`'static'` or [DocumentStaticMediaProcessing]).
+  final Object? processing;
+
+  /// Optional media sampling resolution.
+  final String? resolution;
+
+  /// Optional URI referencing the document.
+  final String? uri;
+
+  /// Creates a [DocumentContent] block.
+  ///
+  /// [data] may be a pre-encoded base64 [String] or raw binary bytes
+  /// (`List<int>`, `Uint8List`, `ByteData`), which are base64-encoded
+  /// automatically via [encodeBase64FileInput].
+  DocumentContent({
+    Object? data,
+    this.mimeType,
+    this.processing,
+    this.resolution,
+    this.uri,
+    this.type = 'document',
+  }) : data = encodeBase64FileInput(data);
+
+  /// Creates a [DocumentContent] block by base64-encoding raw [bytes].
+  factory DocumentContent.fromBytes({
+    required List<int> bytes,
+    String? mimeType,
+    Object? processing,
+    String? resolution,
+    String? uri,
+  }) => DocumentContent(
+    data: bytes,
+    mimeType: mimeType,
+    processing: processing,
+    resolution: resolution,
+    uri: uri,
+  );
+
+  /// Decodes the base64 [data] payload into raw bytes, if present.
+  Uint8List? get bytes => data == null ? null : base64Decode(data!);
+
+  /// Creates a [DocumentContent] from a JSON map.
+  factory DocumentContent.fromJson(Map<String, dynamic> json) {
+    final rawProcessing = json['processing'];
+    return DocumentContent(
+      type: (json['type'] as String?) ?? 'document',
+      data: json['data'],
+      mimeType: (json['mime_type'] ?? json['mimeType']) as String?,
+      processing: rawProcessing is Map
+          ? DocumentStaticMediaProcessing.fromJson(
+              Map<String, dynamic>.from(rawProcessing),
+            )
+          : rawProcessing,
+      resolution: json['resolution'] as String?,
+      uri: json['uri'] as String?,
+    );
+  }
+
+  /// Serializes this [DocumentContent] to a JSON map.
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'type': type,
+    if (data != null) 'data': data,
+    if (mimeType != null) 'mime_type': mimeType,
+    if (processing != null)
+      'processing': processing is DocumentStaticMediaProcessing
+          ? (processing! as DocumentStaticMediaProcessing).toJson()
+          : processing,
+    if (resolution != null) 'resolution': resolution,
+    if (uri != null) 'uri': uri,
+  };
+}
+
+/// An audio content block for the Interactions API.
+class AudioContent {
+  /// Fixed content block discriminator (`'audio'`).
+  final String type;
+
+  /// Optional number of audio channels.
+  final int? channels;
+
+  /// Optional base64-encoded audio content.
+  final String? data;
+
+  /// Optional MIME type of the audio (for example, `'audio/wav'`).
+  final String? mimeType;
+
+  /// Optional processing options (`'static'` or [AudioStaticMediaProcessing]).
+  final Object? processing;
+
+  /// Optional sample rate of the audio in Hz.
+  final int? sampleRate;
+
+  /// Optional URI referencing the audio.
+  final String? uri;
+
+  /// Creates an [AudioContent] block.
+  ///
+  /// [data] may be a pre-encoded base64 [String] or raw binary bytes
+  /// (`List<int>`, `Uint8List`, `ByteData`), which are base64-encoded
+  /// automatically via [encodeBase64FileInput].
+  AudioContent({
+    this.channels,
+    Object? data,
+    this.mimeType,
+    this.processing,
+    this.sampleRate,
+    this.uri,
+    this.type = 'audio',
+  }) : data = encodeBase64FileInput(data);
+
+  /// Creates an [AudioContent] block by base64-encoding raw [bytes].
+  factory AudioContent.fromBytes({
+    required List<int> bytes,
+    int? channels,
+    String? mimeType,
+    Object? processing,
+    int? sampleRate,
+    String? uri,
+  }) => AudioContent(
+    channels: channels,
+    data: bytes,
+    mimeType: mimeType,
+    processing: processing,
+    sampleRate: sampleRate,
+    uri: uri,
+  );
+
+  /// Decodes the base64 [data] payload into raw bytes, if present.
+  Uint8List? get bytes => data == null ? null : base64Decode(data!);
+
+  /// Creates an [AudioContent] from a JSON map.
+  factory AudioContent.fromJson(Map<String, dynamic> json) {
+    final rawChannels = json['channels'];
+    final rawSampleRate = json['sample_rate'] ?? json['sampleRate'];
+    final rawProcessing = json['processing'];
+    return AudioContent(
+      type: (json['type'] as String?) ?? 'audio',
+      channels: rawChannels is num ? rawChannels.toInt() : null,
+      data: json['data'],
+      mimeType: (json['mime_type'] ?? json['mimeType']) as String?,
+      processing: rawProcessing is Map
+          ? AudioStaticMediaProcessing.fromJson(
+              Map<String, dynamic>.from(rawProcessing),
+            )
+          : rawProcessing,
+      sampleRate: rawSampleRate is num ? rawSampleRate.toInt() : null,
+      uri: json['uri'] as String?,
+    );
+  }
+
+  /// Serializes this [AudioContent] to a JSON map.
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'type': type,
+    if (channels != null) 'channels': channels,
+    if (data != null) 'data': data,
+    if (mimeType != null) 'mime_type': mimeType,
+    if (processing != null)
+      'processing': processing is AudioStaticMediaProcessing
+          ? (processing! as AudioStaticMediaProcessing).toJson()
+          : processing,
+    if (sampleRate != null) 'sample_rate': sampleRate,
+    if (uri != null) 'uri': uri,
+  };
+}
+
+/// A video content block for the Interactions API.
+class VideoContent {
+  /// Fixed content block discriminator (`'video'`).
+  final String type;
+
+  /// Optional base64-encoded video content.
+  final String? data;
+
+  /// Optional MIME type of the video (for example, `'video/mp4'`).
+  final String? mimeType;
+
+  /// Optional user-defined name for this content block.
+  final String? name;
+
+  /// Optional processing options (`'static'`, `'agentic'`, or [StaticMediaProcessing]).
+  final Object? processing;
+
+  /// Optional media sampling resolution.
+  final String? resolution;
+
+  /// Optional URI referencing the video.
+  final String? uri;
+
+  /// Creates a [VideoContent] block.
+  ///
+  /// [data] may be a pre-encoded base64 [String] or raw binary bytes
+  /// (`List<int>`, `Uint8List`, `ByteData`), which are base64-encoded
+  /// automatically via [encodeBase64FileInput].
+  VideoContent({
+    Object? data,
+    this.mimeType,
+    this.name,
+    this.processing,
+    this.resolution,
+    this.uri,
+    this.type = 'video',
+  }) : data = encodeBase64FileInput(data);
+
+  /// Creates a [VideoContent] block by base64-encoding raw [bytes].
+  factory VideoContent.fromBytes({
+    required List<int> bytes,
+    String? mimeType,
+    String? name,
+    Object? processing,
+    String? resolution,
+    String? uri,
+  }) => VideoContent(
+    data: bytes,
+    mimeType: mimeType,
+    name: name,
+    processing: processing,
+    resolution: resolution,
+    uri: uri,
+  );
+
+  /// Decodes the base64 [data] payload into raw bytes, if present.
+  Uint8List? get bytes => data == null ? null : base64Decode(data!);
+
+  /// Creates a [VideoContent] from a JSON map.
+  factory VideoContent.fromJson(Map<String, dynamic> json) {
+    final rawProcessing = json['processing'];
+    return VideoContent(
+      type: (json['type'] as String?) ?? 'video',
+      data: json['data'],
+      mimeType: (json['mime_type'] ?? json['mimeType']) as String?,
+      name: json['name'] as String?,
+      processing: rawProcessing is Map
+          ? StaticMediaProcessing.fromJson(
+              Map<String, dynamic>.from(rawProcessing),
+            )
+          : rawProcessing,
+      resolution: json['resolution'] as String?,
+      uri: json['uri'] as String?,
+    );
+  }
+
+  /// Serializes this [VideoContent] to a JSON map.
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'type': type,
+    if (data != null) 'data': data,
+    if (mimeType != null) 'mime_type': mimeType,
+    if (name != null) 'name': name,
+    if (processing != null)
+      'processing': processing is StaticMediaProcessing
+          ? (processing! as StaticMediaProcessing).toJson()
+          : processing,
+    if (resolution != null) 'resolution': resolution,
+    if (uri != null) 'uri': uri,
+  };
 }

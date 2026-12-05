@@ -6,6 +6,42 @@ part of '../models.dart';
 // Decisions API Models
 // ============================================================================
 
+/// Recursively normalizes Decision API `input` / `instructions` payloads so
+/// typed media content blocks ([ImageContent], [DocumentContent], [AudioContent],
+/// [VideoContent]) and raw binary `data` buffers (`List<int>`, `TypedData`)
+/// serialize to JSON with base64-encoded ASCII strings.
+Object _normalizeDecisionPayload(Object value) {
+  if (value is ImageContent) return value.toJson();
+  if (value is DocumentContent) return value.toJson();
+  if (value is AudioContent) return value.toJson();
+  if (value is VideoContent) return value.toJson();
+  if (value is List) {
+    return value
+        .map((e) => e == null ? null : _normalizeDecisionPayload(e as Object))
+        .toList();
+  }
+  if (value is Map) {
+    final result = <String, dynamic>{};
+    value.forEach((key, entryValue) {
+      final k = key.toString();
+      if (k == 'data' && (entryValue is List<int> || entryValue is TypedData)) {
+        result[k] = encodeBase64FileInput(entryValue);
+      } else if (entryValue is ImageContent ||
+          entryValue is DocumentContent ||
+          entryValue is AudioContent ||
+          entryValue is VideoContent ||
+          entryValue is List ||
+          entryValue is Map) {
+        result[k] = _normalizeDecisionPayload(entryValue as Object);
+      } else {
+        result[k] = entryValue;
+      }
+    });
+    return result;
+  }
+  return value;
+}
+
 /// Criteria descriptions for the `true` and `false` outcomes of a [NoulQuestion].
 class NoulCriteria {
   /// Optional criteria or description for the `true` outcome.
@@ -88,7 +124,7 @@ final class NoulQuestion extends DecisionQuestion {
   @override
   Map<String, dynamic> toJson() => <String, dynamic>{
     'type': type,
-    'instructions': instructions,
+    'instructions': _normalizeDecisionPayload(instructions),
     if (criteria != null) 'criteria': criteria!.toJson(),
   };
 }
@@ -120,7 +156,7 @@ final class ChoiceQuestion extends DecisionQuestion {
   @override
   Map<String, dynamic> toJson() => <String, dynamic>{
     'type': type,
-    'instructions': instructions,
+    'instructions': _normalizeDecisionPayload(instructions),
     'criteria': criteria,
   };
 }
@@ -148,7 +184,7 @@ final class ScoreQuestion extends DecisionQuestion {
   @override
   Map<String, dynamic> toJson() => <String, dynamic>{
     'type': type,
-    'instructions': instructions,
+    'instructions': _normalizeDecisionPayload(instructions),
     'criteria': criteria,
   };
 }
@@ -414,7 +450,7 @@ class CreateDecisionRequest {
   /// Serializes this [CreateDecisionRequest] to a JSON map.
   Map<String, dynamic> toJson() => <String, dynamic>{
     'model': model,
-    'input': input,
+    'input': _normalizeDecisionPayload(input),
     'questions': questions.map((k, q) => MapEntry(k, q.toJson())),
   };
 }
