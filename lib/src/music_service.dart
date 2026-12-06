@@ -13,6 +13,7 @@ import './platform/web_socket_service_stub.dart'
     if (dart.library.io) './platform/web_socket_service_io.dart'
     if (dart.library.html) './platform/web_socket_service_web.dart'
     as ws_connector;
+import 'client/api_client.dart';
 import 'live_service.dart';
 import 'model/models.dart';
 
@@ -233,6 +234,13 @@ class LiveMusicService {
   /// The Gemini API version string (e.g. 'v1alpha').
   final String apiVersion;
 
+  /// Optional HTTP and WebSocket transport options (`baseUrl`, `apiVersion`,
+  /// `headers`) forwarded to the music WebSocket handshake.
+  final HttpOptions? httpOptions;
+
+  /// Optional bearer token and quota project credentials resolved per connection.
+  final GenAICredentials? credentials;
+
   /// Optional logging sink for debugging WebSocket messages.
   final void Function(String message)? logger;
   final WebSocketConnector _connector;
@@ -242,14 +250,17 @@ class LiveMusicService {
   /// Creates a Realtime Music service client.
   LiveMusicService({
     required this.apiKey,
-    this.apiVersion = 'v1alpha',
+    String? apiVersion,
+    this.httpOptions,
+    this.credentials,
     this.logger,
     WebSocketConnector? connector,
     Duration setupTimeout = const Duration(seconds: 10),
     String Function()? dartVersionProvider,
-  })  : _connector = connector ?? ws_connector.connect,
-        _setupTimeout = setupTimeout,
-        _dartVersionProvider = dartVersionProvider ?? runtime_info.dartVersion;
+  }) : apiVersion = httpOptions?.apiVersion ?? apiVersion ?? 'v1alpha',
+       _connector = connector ?? ws_connector.connect,
+       _setupTimeout = setupTimeout,
+       _dartVersionProvider = dartVersionProvider ?? runtime_info.dartVersion;
 
   void _handleWebSocketData(
     dynamic data,
@@ -283,25 +294,65 @@ class LiveMusicService {
 
   /// Establishes a WebSocket connection to the Realtime Music service.
   Future<LiveMusicSession> connect(LiveMusicConnectParameters params) async {
-    final websocketUri = Uri(
-      scheme: 'wss',
-      host: 'generativelanguage.googleapis.com',
-      path:
-          '/ws/google.ai.generativelanguage.$apiVersion.GenerativeService.BidiGenerateMusic',
-      queryParameters: {'key': apiKey},
+    final wsBaseUrl = LiveService.buildWebSocketBaseUrl(
+      apiKey: apiKey,
+      clientHttpOptions: httpOptions,
     );
+
+    final Uri websocketUri;
+    if (apiKey.isEmpty && httpOptions?.baseUrl != null) {
+      websocketUri = Uri.parse(wsBaseUrl);
+    } else {
+      final baseUri = Uri.parse(wsBaseUrl);
+      final basePath = baseUri.path.endsWith('/')
+          ? baseUri.path.substring(0, baseUri.path.length - 1)
+          : baseUri.path;
+      websocketUri = baseUri.replace(
+        path:
+            '$basePath/ws/google.ai.generativelanguage.$apiVersion.GenerativeService.BidiGenerateMusic',
+        queryParameters: {
+          ...baseUri.queryParameters,
+          if (apiKey.isNotEmpty) 'key': apiKey,
+        },
+      );
+    }
 
     final userAgent =
         'google-genai-sdk/$_sdkVersion dart/${_dartVersionProvider()}';
     logger?.call('🔌 Connecting to LiveMusic WebSocket at $websocketUri');
 
     try {
-      final headers = {
+      final callerHeaders = httpOptions?.headers != null
+          ? Map<String, String>.from(httpOptions!.headers!)
+          : null;
+      if (callerHeaders != null) {
+        ApiClient.collapseHeaderCaseVariants(callerHeaders, 'user-agent');
+        ApiClient.collapseHeaderCaseVariants(
+          callerHeaders,
+          'x-goog-api-client',
+        );
+      }
+      final headers = <String, dynamic>{
         'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
+        if (apiKey.isNotEmpty) 'x-goog-api-key': apiKey,
         'x-goog-api-client': userAgent,
         'user-agent': userAgent,
+        ...?callerHeaders,
       };
+      if (credentials != null) {
+        final bearerToken = await credentials!.resolveToken();
+        if (bearerToken != null &&
+            bearerToken.isNotEmpty &&
+            !headers.containsKey('Authorization')) {
+          headers['Authorization'] = 'Bearer $bearerToken';
+        }
+        final quotaProject = credentials!.quotaProjectId;
+        if (quotaProject != null &&
+            quotaProject.isNotEmpty &&
+            !headers.containsKey('x-goog-user-project')) {
+          headers['x-goog-user-project'] = quotaProject;
+        }
+      }
 
       final channel = await _connector(websocketUri, headers);
       final session = LiveMusicSession._(channel, logger: logger);

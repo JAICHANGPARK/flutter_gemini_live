@@ -1,3 +1,16 @@
+## 2026.12.6
+
+### Added & Fixed (Live Interactions & Upstream Parity)
+- **Live Interactions WebSocket Client (`InteractionsService`, `InteractionWebSocketConnection`, `ApiWebSocketError`, `GoogleGenAI.interactions`)**:
+  - Added `InteractionsService.connect()` (`/{apiVersion}/interactions/live`) with automatic `interaction.connect` setup framing, header/credential merging, and browser (`!supportsHeaders`) `?auth_token=` query-parameter auth support.
+  - Added `InteractionWebSocketConnection` with FIFO buffered `receive()`, single-active-reader guard, single & batched (`{'events': [...]}`) server frame decoding, `send()` (text, typed event models, or batches), `complete()`, idempotent `cancel()`, `detach()`, and `interaction.requires_reconnection` + clean close (`1000`) handling.
+- **`LiveMusicService` Transport Options & Credentials (`LiveMusicService`, `LiveService.music`)**:
+  - Forwarded `httpOptions` (`baseUrl`, `apiVersion`, `headers`), proxy mode (`apiKey == ''`), and `GenAICredentials` (`Authorization` + `x-goog-user-project`) from `GoogleGenAI` / `LiveService` to `LiveMusicService.connect()`.
+- **`GenerationConfig.streamFunctionCallArguments` Propagation (`LiveConnectConfig`, `LiveService`, `AuthTokensService`)**:
+  - Wired `streamFunctionCallArguments` through `LiveConnectConfig`, `LiveService._normalizeGenerationConfig()`, and `AuthTokensService.superGenerationJson()`.
+- **Realtime Binary Input Streaming Helper (`LiveSession.startStream`)**:
+  - Added `LiveSession.startStream({required stream, required mimeType})` mirroring `AsyncSession.start_stream` in `python-genai` to pipe `Stream<List<int>>` chunks to `realtimeInput.mediaChunks` while yielding `LiveServerMessage` responses.
+
 ## 2026.12.5
 
 ### Added & Fixed (Upstream Parity with `js-genai` & `python-genai`)

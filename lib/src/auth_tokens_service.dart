@@ -223,6 +223,7 @@ class AuthTokensService {
       enableAffectiveDialog: config.enableAffectiveDialog,
       translationConfig: config.translationConfig,
       audioTranscriptionConfig: config.audioTranscriptionConfig,
+      streamFunctionCallArguments: config.streamFunctionCallArguments,
     ).toJson();
   }
 }

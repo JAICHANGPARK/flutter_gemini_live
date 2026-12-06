@@ -3665,6 +3665,291 @@ void main() {
         client.close();
       },
     );
+
+    test(
+      'Live parity: InteractionsService WebSocket client, LiveMusicService httpOptions/credentials, streamFunctionCallArguments propagation, and LiveSession.startStream',
+      () async {
+        // 1. InteractionsService.connect URL, headers, initial event, send/receive, terminal & reconnection
+        Uri? capturedUri;
+        Map<String, dynamic>? capturedHeaders;
+        late FakeWebSocketChannel interactionChannel;
+
+        final interactionClient = GoogleGenAI(
+          apiKey: 'auth_tokens/ephemeral-123',
+          apiVersion: 'v1alpha',
+          httpOptions: const HttpOptions(
+            baseUrl: 'https://custom-interactions.example.com/proxy',
+            headers: {'x-custom-header': 'custom-val'},
+          ),
+        );
+        expect(interactionClient.interactions.authTokens, same(interactionClient.authTokens));
+
+        final interactionsSvc = InteractionsService(
+          apiKey: 'auth_tokens/ephemeral-123',
+          apiVersion: 'v1alpha',
+          httpOptions: interactionClient.httpOptions,
+          authTokens: interactionClient.authTokens,
+          supportsHeaders: true,
+          connector: (uri, headers) async {
+            capturedUri = uri;
+            capturedHeaders = headers;
+            interactionChannel = FakeWebSocketChannel();
+            return interactionChannel;
+          },
+        );
+
+        final conn = await interactionsSvc.connect(
+          'ixn-42',
+          extraHeaders: {'X-Custom-Header': 'override-val'},
+          apiRevision: '2026-12',
+        );
+        expect(
+          capturedUri.toString(),
+          'wss://custom-interactions.example.com/proxy/v1alpha/interactions/live',
+        );
+        expect(capturedHeaders?['x-goog-api-key'], 'auth_tokens/ephemeral-123');
+        expect(capturedHeaders?['X-Custom-Header'], 'override-val');
+        expect(capturedHeaders?['api-revision'], '2026-12');
+        expect(capturedHeaders?.containsKey('authorization'), isFalse);
+
+        // Initial interaction.connect frame sent automatically
+        expect(
+          jsonDecode(interactionChannel.sentMessages.single as String),
+          {'event_type': 'interaction.connect', 'id': 'ixn-42'},
+        );
+
+        // Buffered events pushed before receive() is listened to, including batched events
+        interactionChannel.emit(
+          jsonEncode({
+            'events': [
+              {'event_type': 'interaction.connected', 'id': 'ixn-42'},
+              {'event_type': 'output', 'text': 'hello'},
+            ],
+          }),
+        );
+        interactionChannel.emit(
+          utf8.encode(jsonEncode({'event_type': 'interaction.completed'})),
+        );
+
+        final receivedEvents = await conn.receive().toList();
+        expect(receivedEvents.map((e) => e['event_type']).toList(), [
+          'interaction.connected',
+          'output',
+          'interaction.completed',
+        ]);
+        expect(conn.isTerminal, isTrue);
+
+        // Sending on a terminal connection throws StateError (except idempotent cancel)
+        await expectLater(conn.send('hi'), throwsStateError);
+        await conn.cancel();
+
+        // Browser (supportsHeaders: false) query auth_token mode + validation
+        Uri? browserUri;
+        Map<String, dynamic>? browserHeaders;
+        final browserSvc = InteractionsService(
+          apiKey: 'auth_tokens/browser-tok',
+          apiVersion: 'v1alpha',
+          authTokens: interactionClient.authTokens,
+          supportsHeaders: false,
+          connector: (uri, headers) async {
+            browserUri = uri;
+            browserHeaders = headers;
+            return FakeWebSocketChannel();
+          },
+        );
+        final browserConn = await browserSvc.connect('ixn-browser');
+        expect(
+          browserUri.toString(),
+          'wss://generativelanguage.googleapis.com/v1alpha/interactions/live?auth_token=auth_tokens%2Fbrowser-tok',
+        );
+        expect(browserHeaders?.containsKey('x-goog-api-key'), isFalse);
+
+        // send(String), typed event, batched events, complete(), detach()
+        await browserConn.send('Hello world');
+        await browserConn.send(
+          const UserActionInput(
+            action: UserActionType.keyDown,
+            input: UserActionKey.keyW,
+          ),
+        );
+        await browserConn.send([
+          const WorldSetupEvent(worldPrompt: 'Forest'),
+          const CompleteInteractionEvent(),
+        ]);
+        await browserConn.complete();
+        await expectLater(browserConn.send([]), throwsArgumentError);
+        await browserConn.detach();
+        expect(browserConn.isDetached, isTrue);
+
+        // Reconnection flow: interaction.requires_reconnection + close 1000 ends cleanly
+        final reconnectChannel = FakeWebSocketChannel();
+        final reconnectConn = InteractionWebSocketConnection.forTesting(
+          'ixn-reconnect',
+          reconnectChannel,
+        );
+        reconnectChannel.emit(
+          jsonEncode({'event_type': 'interaction.requires_reconnection'}),
+        );
+        await reconnectChannel.finish(1000, 'reconnecting');
+        final reconnectEvents = await reconnectConn.receive().toList();
+        expect(reconnectEvents, [
+          {'event_type': 'interaction.requires_reconnection'},
+        ]);
+        expect(reconnectConn.isReconnectionRequested, isTrue);
+        expect(reconnectConn.isTerminal, isTrue);
+
+        // Unexpected close fails receive() with ApiWebSocketError(closeCode: 1006)
+        final failChannel = FakeWebSocketChannel();
+        final failConn = InteractionWebSocketConnection.forTesting(
+          'ixn-fail',
+          failChannel,
+        );
+        await failChannel.finish(1006, 'dropped');
+        await expectLater(
+          failConn.receive().toList(),
+          throwsA(
+            isA<ApiWebSocketError>().having((e) => e.closeCode, 'closeCode', 1006),
+          ),
+        );
+
+        // Protocol error (missing event_type) fails with ApiWebSocketError
+        final protoChannel = FakeWebSocketChannel();
+        final protoConn = InteractionWebSocketConnection.forTesting(
+          'ixn-proto',
+          protoChannel,
+        );
+        protoChannel.emit(jsonEncode({'foo': 'bar'}));
+        await expectLater(
+          protoConn.receive().toList(),
+          throwsA(isA<ApiWebSocketError>()),
+        );
+
+        interactionClient.close();
+
+        // 2. LiveMusicService forwards httpOptions & credentials
+        Uri? musicUri;
+        Map<String, dynamic>? musicHeaders;
+        final musicSvc = LiveMusicService(
+          apiKey: '',
+          httpOptions: const HttpOptions(
+            baseUrl: 'https://music-proxy.example.com/v1',
+            apiVersion: 'v1alpha',
+            headers: {'x-music-custom': 'yes'},
+          ),
+          credentials: GenAICredentials(
+            tokenProvider: () async => 'music-bearer',
+            quotaProjectId: 'quota-proj',
+          ),
+          connector: (uri, headers) async {
+            musicUri = uri;
+            musicHeaders = headers;
+            final ch = FakeWebSocketChannel();
+            Future<void>(() {
+              ch.emit(jsonEncode({'setupComplete': <String, dynamic>{}}));
+            });
+            return ch;
+          },
+        );
+        final musicSession = await musicSvc.connect(
+          LiveMusicConnectParameters(callbacks: LiveMusicCallbacks()),
+        );
+        expect(musicUri.toString(), 'https://music-proxy.example.com/v1');
+        expect(musicHeaders?['Authorization'], 'Bearer music-bearer');
+        expect(musicHeaders?['x-goog-user-project'], 'quota-proj');
+        expect(musicHeaders?['x-music-custom'], 'yes');
+        expect(musicHeaders?.containsKey('x-goog-api-key'), isFalse);
+        await musicSession.close();
+
+        // 3. streamFunctionCallArguments propagation across LiveConnectConfig & AuthTokensService
+        final liveConfig = LiveConnectConfig(
+          responseModalities: const [Modality.AUDIO],
+          streamFunctionCallArguments: true,
+        );
+        final setupMsg = LiveService.buildSetupMessage(
+          LiveConnectParameters(
+            model: LiveModels.gemini38Live,
+            config: liveConfig,
+          ),
+        );
+        expect(setupMsg.setup?.generationConfig?.streamFunctionCallArguments, isTrue);
+
+        final tokenRecorder = RecordingHttpClient(
+          responder: (request) async => http.Response(
+            jsonEncode({'name': 'auth_tokens/tok-1'}),
+            200,
+            headers: const {'content-type': 'application/json'},
+          ),
+        );
+        final tokenClient = GoogleGenAI(
+          apiKey: 'master-key',
+          httpClient: tokenRecorder,
+        );
+        await tokenClient.authTokens.create(
+          CreateAuthTokenConfig(
+            liveConnectConstraints: LiveConnectConstraints(
+              model: LiveModels.gemini38Live,
+              config: liveConfig,
+            ),
+          ),
+        );
+        final tokenReqBody =
+            jsonDecode(tokenRecorder.requests.single.body) as Map<String, dynamic>;
+        expect(
+          ((tokenReqBody['bidiGenerateContentSetup']
+                  as Map<String, dynamic>)['generationConfig']
+              as Map<String, dynamic>)['stream_function_call_arguments'],
+          isTrue,
+        );
+        tokenClient.close();
+
+        // 4. LiveSession.startStream pipes binary chunks & yields server messages
+        final streamChannel = FakeWebSocketChannel();
+        final streamSession = LiveSession.forTesting(streamChannel);
+        final inputController = dart_async.StreamController<List<int>>();
+        final receivedFromStartStream = <LiveServerMessage>[];
+
+        final sub = streamSession
+            .startStream(
+              stream: inputController.stream,
+              mimeType: 'audio/pcm',
+            )
+            .listen(receivedFromStartStream.add);
+
+        inputController.add(<int>[1, 2, 3, 4]);
+        await pumpEventQueue();
+        streamChannel.emit(
+          jsonEncode({
+            'serverContent': {
+              'modelTurn': {
+                'parts': [
+                  {'text': 'chunk-ack'},
+                ],
+              },
+            },
+          }),
+        );
+        await pumpEventQueue();
+        await inputController.close();
+        await pumpEventQueue();
+        await sub.cancel();
+
+        expect(streamChannel.sentMessages.length, 1);
+        final sentRealtime =
+            jsonDecode(streamChannel.sentMessages.single as String)
+                as Map<String, dynamic>;
+        expect(
+          ((sentRealtime['realtimeInput']
+                  as Map<String, dynamic>)['mediaChunks']
+              as List<dynamic>).single,
+          {
+            'mimeType': 'audio/pcm',
+            'data': base64Encode(<int>[1, 2, 3, 4]),
+          },
+        );
+        expect(receivedFromStartStream.single.text, 'chunk-ack');
+        await streamSession.close();
+      },
+    );
   });
 }
 

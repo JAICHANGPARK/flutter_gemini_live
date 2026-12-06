@@ -463,7 +463,9 @@ class LiveService {
        _dartVersionProvider = dartVersionProvider ?? dartVersion {
     music = LiveMusicService(
       apiKey: apiKey,
-      apiVersion: 'v1alpha',
+      apiVersion: this.httpOptions?.apiVersion ?? 'v1alpha',
+      httpOptions: this.httpOptions,
+      credentials: credentials,
       logger: logger,
       connector: _connector,
       setupTimeout: _setupTimeout,
@@ -581,6 +583,9 @@ class LiveService {
       audioTranscriptionConfig:
           config?.audioTranscriptionConfig ??
           nestedGen?.audioTranscriptionConfig,
+      streamFunctionCallArguments:
+          config?.streamFunctionCallArguments ??
+          nestedGen?.streamFunctionCallArguments,
     );
   }
 
@@ -1101,6 +1106,87 @@ class LiveSession {
       },
       onCancel: () => subscription?.cancel(),
     );
+    return controller.stream;
+  }
+
+  /// Streams incoming [LiveServerMessage] responses while concurrently piping
+  /// binary chunks from [stream] (tagged with [mimeType]) over realtime input.
+  ///
+  /// Mirrors `AsyncSession.start_stream(stream=..., mime_type=...)` in the
+  /// upstream Python SDK. Sending stops and the returned stream closes once
+  /// [stream] completes, the session closes, or the caller cancels the stream.
+  Stream<LiveServerMessage> startStream({
+    required Stream<List<int>> stream,
+    required String mimeType,
+  }) {
+    late final StreamController<LiveServerMessage> controller;
+    StreamSubscription<LiveServerMessage>? messageSub;
+    StreamSubscription<List<int>>? inputSub;
+
+    void cleanup() {
+      unawaited(inputSub?.cancel());
+      unawaited(messageSub?.cancel());
+      inputSub = null;
+      messageSub = null;
+    }
+
+    controller = StreamController<LiveServerMessage>(
+      sync: true,
+      onListen: () {
+        messageSub = _messageController.stream.listen(
+          (message) {
+            if (!controller.isClosed) {
+              controller.add(message);
+            }
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            if (!controller.isClosed) {
+              controller.addError(error, stackTrace);
+            }
+          },
+          onDone: () {
+            cleanup();
+            if (!controller.isClosed) {
+              unawaited(controller.close());
+            }
+          },
+        );
+
+        inputSub = stream.listen(
+          (chunk) {
+            if (isClosed) {
+              cleanup();
+              if (!controller.isClosed) {
+                unawaited(controller.close());
+              }
+              return;
+            }
+            sendMessage(
+              LiveClientMessage(
+                realtimeInput: LiveClientRealtimeInput(
+                  mediaChunks: [
+                    Blob(mimeType: mimeType, data: base64Encode(chunk)),
+                  ],
+                ),
+              ),
+            );
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            if (!controller.isClosed) {
+              controller.addError(error, stackTrace);
+            }
+          },
+          onDone: () {
+            cleanup();
+            if (!controller.isClosed) {
+              unawaited(controller.close());
+            }
+          },
+        );
+      },
+      onCancel: cleanup,
+    );
+
     return controller.stream;
   }
 

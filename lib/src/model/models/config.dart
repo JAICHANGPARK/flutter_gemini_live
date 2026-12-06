@@ -886,6 +886,7 @@ class LiveConnectConfig extends GenerationConfig {
     super.translationConfig,
     super.audioTranscriptionConfig,
     super.labels,
+    super.streamFunctionCallArguments,
     Object? systemInstruction,
     List<Object>? tools,
     this.realtimeInputConfig,
@@ -1031,6 +1032,7 @@ class LiveConnectConfig extends GenerationConfig {
       translationConfig: base.translationConfig,
       audioTranscriptionConfig: base.audioTranscriptionConfig,
       labels: base.labels,
+      streamFunctionCallArguments: base.streamFunctionCallArguments,
       systemInstruction: rawSys,
       tools: rawTools?.cast<Object>(),
       realtimeInputConfig: rawRealtime == null

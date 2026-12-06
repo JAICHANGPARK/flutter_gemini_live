@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'auth_tokens_service.dart';
 import 'client/api_client.dart';
 import 'decisions_service.dart';
+import 'interactions_service.dart';
 import 'live_service.dart';
 import 'model/models.dart';
 import 'music_service.dart';
@@ -32,6 +33,13 @@ export 'auth_tokens_service.dart' show AuthTokensService;
 
 // Re-export structured decisions evaluation service.
 export 'decisions_service.dart' show DecisionsService;
+
+// Re-export Live Interactions WebSocket client & error types.
+export 'interactions_service.dart'
+    show
+        ApiWebSocketError,
+        InteractionWebSocketConnection,
+        InteractionsService;
 
 // Re-export HTTP API error and stream buffer classes.
 export 'client/api_client.dart'
@@ -110,6 +118,10 @@ class GoogleGenAI {
   /// Provides access to the Decisions API for structured decision evaluation.
   late final DecisionsService decisions;
 
+  /// Provides access to Live Interactions WebSocket connections and
+  /// interaction-scoped auth tokens.
+  late final InteractionsService interactions;
+
   /// Provides access to the Realtime Music generation (Lyria Live) service.
   LiveMusicService get music => live.music;
 
@@ -181,6 +193,16 @@ class GoogleGenAI {
 
     // Initialize the DecisionsService for structured decision evaluation.
     decisions = DecisionsService(_apiClient);
+
+    // Initialize the InteractionsService for Live Interactions WebSocket sessions.
+    interactions = InteractionsService(
+      apiKey: this.apiKey,
+      apiVersion: this.apiVersion,
+      httpOptions: this.httpOptions,
+      credentials: credentials,
+      authTokens: authTokens,
+      logger: logger,
+    );
   }
 
   static HttpOptions? _parseHttpOptions(Object? value) {
