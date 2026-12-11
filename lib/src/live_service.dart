@@ -397,7 +397,7 @@ class LiveConnectParameters {
 
 /// Service for connecting to the Gemini Live API via WebSocket.
 class LiveService {
-  static const _sdkVersion = '3.7.0';
+  static const _sdkVersion = '3.9.0';
 
   /// The Gemini Developer API key or ephemeral client auth token.
   final String apiKey;
@@ -597,6 +597,7 @@ class LiveService {
     if (model.contains('..') || model.contains('?') || model.contains('&')) {
       throw ArgumentError('invalid model parameter');
     }
+    ApiClient.validateUrlPathParameter('model', model);
     if (model.startsWith('models/') || model.startsWith('tunedModels/')) {
       return model;
     }

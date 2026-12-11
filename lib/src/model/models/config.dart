@@ -65,6 +65,38 @@ class TranslationConfig {
 @Deprecated('Use TranslationConfig instead.')
 typedef StreamTranslationConfig = TranslationConfig;
 
+/// Request-level prefix caching controls.
+///
+/// Not supported in Gemini Enterprise / Vertex AI mode.
+class RequestCacheControl {
+  /// Required. Request-level prefix caching mode.
+  final RequestCacheControlMode? mode;
+
+  /// Creates a [RequestCacheControl].
+  const RequestCacheControl({this.mode});
+
+  /// Creates a [RequestCacheControl] from a JSON map.
+  factory RequestCacheControl.fromJson(Map<String, dynamic> json) {
+    final raw = json['mode'];
+    RequestCacheControlMode? parsed;
+    if (raw is RequestCacheControlMode) {
+      parsed = raw;
+    } else if (raw != null) {
+      final upper = raw.toString().toUpperCase();
+      parsed = RequestCacheControlMode.values.firstWhere(
+        (v) => v.name == upper,
+        orElse: () => RequestCacheControlMode.MODE_UNSPECIFIED,
+      );
+    }
+    return RequestCacheControl(mode: parsed);
+  }
+
+  /// Serializes this [RequestCacheControl] to a JSON map.
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    if (mode != null) 'mode': mode!.name,
+  };
+}
+
 /// Generation parameters used when starting a Live API session.
 @JsonSerializable(includeIfNull: false, fieldRename: FieldRename.snake)
 class GenerationConfig {
@@ -86,6 +118,11 @@ class GenerationConfig {
   /// pieces when streaming responses.
   final bool? streamFunctionCallArguments;
 
+  /// Request-level prefix caching controls.
+  ///
+  /// When omitted, the project or platform default applies.
+  final RequestCacheControl? cacheControl;
+
   GenerationConfig({
     this.temperature,
     this.topK,
@@ -101,6 +138,7 @@ class GenerationConfig {
     this.audioTranscriptionConfig,
     this.labels,
     this.streamFunctionCallArguments,
+    this.cacheControl,
   });
 
   /// Deprecated alias for [translationConfig].
@@ -114,6 +152,9 @@ class GenerationConfig {
             json.containsKey('streamFunctionCallArguments'))
           'stream_function_call_arguments':
               json['streamFunctionCallArguments'],
+        if (!json.containsKey('cache_control') &&
+            json.containsKey('cacheControl'))
+          'cache_control': json['cacheControl'],
       });
 
   Map<String, dynamic> toJson() => _$GenerationConfigToJson(this);
@@ -130,6 +171,13 @@ class AutomaticActivityDetection {
   final bool? disabled;
   final StartSensitivity? startOfSpeechSensitivity;
   final EndSensitivity? endOfSpeechSensitivity;
+
+  /// The duration of audio in milliseconds to include before speech is detected.
+  ///
+  /// This look-back ensures the model captures the full onset of speech,
+  /// including the first syllable, which may start before voice activity
+  /// detection triggers. A smaller value may cause the beginning of words to
+  /// be clipped.
   final int? prefixPaddingMs;
   final int? silenceDurationMs;
 
@@ -811,6 +859,13 @@ class GenAICredentials {
       return await tokenProvider!();
     }
     return token;
+  }
+
+  @override
+  String toString() {
+    final redactedToken = token == null ? 'null' : '[REDACTED]';
+    final hasProvider = tokenProvider != null;
+    return 'GenAICredentials(token: $redactedToken, hasTokenProvider: $hasProvider, quotaProjectId: $quotaProjectId)';
   }
 }
 

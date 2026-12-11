@@ -77,7 +77,7 @@ class Part {
   @JsonKey(name: 'audio_transcription')
   final AudioTranscriptionConfig? audioTranscription;
 
-  /// How the model processes this part's media for understanding.
+  /// The strategy used by the model to process this part's media.
   ///
   /// Only meaningful for video parts ([inlineData] or [fileData] with a video
   /// MIME type). Non-video parts ignore this setting.
@@ -94,6 +94,11 @@ class Part {
 
   /// Audio preprocessing metadata for audio [inlineData] or [fileData].
   final AudioMetadata? audioMetadata;
+
+  /// Metadata describing how the model uses an input image.
+  ///
+  /// Only valid on parts that contain an image.
+  final ImageMetadata? imageMetadata;
 
   Part({
     this.mediaResolution,
@@ -116,6 +121,7 @@ class Part {
     this.documentMetadata,
     this.spreadsheetMetadata,
     this.audioMetadata,
+    this.imageMetadata,
   });
 
   /// Creates a [Part] wrapping a [FunctionResponse] with an optional call
@@ -178,6 +184,9 @@ class Part {
       if (!json.containsKey('audioMetadata') &&
           json.containsKey('audio_metadata'))
         'audioMetadata': json['audio_metadata'],
+      if (!json.containsKey('imageMetadata') &&
+          json.containsKey('image_metadata'))
+        'imageMetadata': json['image_metadata'],
     };
     return _$PartFromJson(normalized);
   }
@@ -406,6 +415,37 @@ class AudioMetadata {
   Map<String, dynamic> toJson() => <String, dynamic>{
     if (startOffset != null) 'start_offset': startOffset,
     if (endOffset != null) 'end_offset': endOffset,
+  };
+}
+
+/// Metadata describing how the model uses an input image on [Part] or
+/// [ImageContent].
+class ImageMetadata {
+  /// Optional. How the model uses this image.
+  final ImageReferenceType? referenceType;
+
+  /// Creates [ImageMetadata].
+  const ImageMetadata({this.referenceType});
+
+  /// Creates [ImageMetadata] from a JSON map.
+  factory ImageMetadata.fromJson(Map<String, dynamic> json) {
+    final raw = json['reference_type'] ?? json['referenceType'];
+    ImageReferenceType? parsed;
+    if (raw is ImageReferenceType) {
+      parsed = raw;
+    } else if (raw != null) {
+      final upper = raw.toString().toUpperCase();
+      parsed = ImageReferenceType.values.firstWhere(
+        (v) => v.name == upper,
+        orElse: () => ImageReferenceType.REFERENCE_TYPE_UNSPECIFIED,
+      );
+    }
+    return ImageMetadata(referenceType: parsed);
+  }
+
+  /// Serializes this [ImageMetadata] to a JSON map.
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    if (referenceType != null) 'reference_type': referenceType!.name,
   };
 }
 

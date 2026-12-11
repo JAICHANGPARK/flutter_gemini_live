@@ -658,21 +658,23 @@ enum ServiceTier {
   DEFERRED,
 }
 
-/// How the model processes a part's media for understanding.
+/// The strategy used by the model to process a part's media.
 ///
 /// Only meaningful for video parts ([Part.inlineData] or [Part.fileData] with a
 /// video MIME type). Non-video parts ignore this setting.
 @JsonEnum(alwaysCreate: true)
 enum MediaProcessing {
-  /// Defaults to model-specific media processing.
+  /// Default value. The model uses its specific default processing strategy.
   @JsonValue('MEDIA_PROCESSING_UNSPECIFIED')
   MEDIA_PROCESSING_UNSPECIFIED,
 
-  /// Fixed-rate frame extraction with all extracted frames placed in context.
+  /// Fixed-rate frame extraction. The model extracts frames at a fixed rate and
+  /// places all of them into the context.
   @JsonValue('STATIC')
   STATIC,
 
-  /// Agentic media processing.
+  /// Model-driven dynamic navigation. The model dynamically navigates the media.
+  /// This is recommended for most use cases.
   @JsonValue('AGENTIC')
   AGENTIC,
 }
@@ -811,5 +813,69 @@ enum LiveMusicPlaybackControl {
   STOP,
   @JsonValue('RESET_CONTEXT')
   RESET_CONTEXT,
+}
+
+/// How the model uses an input image in [ImageMetadata].
+@JsonEnum(alwaysCreate: true)
+enum ImageReferenceType {
+  /// Default value. No masked-editing role is assigned to the image.
+  @JsonValue('REFERENCE_TYPE_UNSPECIFIED')
+  REFERENCE_TYPE_UNSPECIFIED,
+
+  /// The image to edit; the mask is applied to it. At most one per turn.
+  @JsonValue('BASE_IMAGE')
+  BASE_IMAGE,
+
+  /// A mask over the base image. White pixels mark the area to edit.
+  @JsonValue('MASK')
+  MASK,
+}
+
+/// Background transparency mode for generated images.
+@JsonEnum(alwaysCreate: true)
+enum ImageBackground {
+  /// Default value. Treated as [AUTO].
+  @JsonValue('BACKGROUND_UNSPECIFIED')
+  BACKGROUND_UNSPECIFIED,
+
+  /// The model automatically decides whether the background is transparent or opaque.
+  @JsonValue('AUTO')
+  AUTO,
+
+  /// Generates an image with a transparent background.
+  @JsonValue('TRANSPARENT')
+  TRANSPARENT,
+
+  /// Generates an image with an opaque background.
+  @JsonValue('OPAQUE')
+  OPAQUE,
+}
+
+/// Optional image task specifying how the model processes input images.
+@JsonEnum(alwaysCreate: true)
+enum ImageTask {
+  /// The model decides what to do from the prompt and input images.
+  @JsonValue('TASK_UNSPECIFIED')
+  TASK_UNSPECIFIED,
+
+  /// Upscales the input images to `image_size` without changing their content.
+  @JsonValue('UPSCALE')
+  UPSCALE,
+
+  /// Generates an image as separate SVG layers.
+  @JsonValue('SVG_LAYERING')
+  SVG_LAYERING,
+}
+
+/// Request-level prefix caching mode for [RequestCacheControl].
+@JsonEnum(alwaysCreate: true)
+enum RequestCacheControlMode {
+  /// Unspecified caching mode. Set `mode` explicitly when `cache_control` is provided.
+  @JsonValue('MODE_UNSPECIFIED')
+  MODE_UNSPECIFIED,
+
+  /// Disables all cache writes for this request while still allowing cached-read lookups.
+  @JsonValue('OFF')
+  OFF,
 }
 

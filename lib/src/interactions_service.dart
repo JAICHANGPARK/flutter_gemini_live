@@ -466,7 +466,7 @@ class InteractionWebSocketConnection {
 /// Service for Live Interactions WebSocket connections and interaction-scoped
 /// ephemeral authentication tokens.
 class InteractionsService {
-  static const _sdkVersion = '3.7.0';
+  static const _sdkVersion = '3.9.0';
   static const Duration defaultTimeout = Duration(seconds: 30);
 
   /// The Gemini Developer API key or ephemeral auth token.

@@ -30,10 +30,22 @@ class WordInfo {
   /// End offset in time of the word relative to the start of the audio.
   final String? endOffset;
 
-  WordInfo({this.word, this.startOffset, this.endOffset});
+  /// BCP-47 language code of the detected language for this word (e.g. `'en'`, `'es'`).
+  final String? languageCode;
+
+  WordInfo({this.word, this.startOffset, this.endOffset, this.languageCode});
 
   factory WordInfo.fromJson(Map<String, dynamic> json) =>
-      _$WordInfoFromJson(json);
+      _$WordInfoFromJson({
+        ...json,
+        if (!json.containsKey('startOffset') && json.containsKey('start_offset'))
+          'startOffset': json['start_offset'],
+        if (!json.containsKey('endOffset') && json.containsKey('end_offset'))
+          'endOffset': json['end_offset'],
+        if (!json.containsKey('languageCode') &&
+            json.containsKey('language_code'))
+          'languageCode': json['language_code'],
+      });
 }
 
 /// A transcription update for input or output audio.

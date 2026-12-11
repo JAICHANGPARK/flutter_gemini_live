@@ -1624,6 +1624,10 @@ class ImageContent {
   /// Optional URI referencing the image.
   final String? uri;
 
+  /// Optional metadata and annotations for this image
+  /// ([ImageMetadata], [ImageUrlCitation], or raw `Map<String, dynamic>`).
+  final List<Object>? annotations;
+
   /// Creates an [ImageContent] block.
   ///
   /// [data] may be a pre-encoded base64 [String] or raw binary bytes
@@ -1634,6 +1638,7 @@ class ImageContent {
     this.mimeType,
     this.resolution,
     this.uri,
+    this.annotations,
     this.type = 'image',
   }) : data = encodeBase64FileInput(data);
 
@@ -1643,24 +1648,32 @@ class ImageContent {
     String? mimeType,
     String? resolution,
     String? uri,
+    List<Object>? annotations,
   }) => ImageContent(
     data: bytes,
     mimeType: mimeType,
     resolution: resolution,
     uri: uri,
+    annotations: annotations,
   );
 
   /// Decodes the base64 [data] payload into raw bytes, if present.
   Uint8List? get bytes => data == null ? null : base64Decode(data!);
 
   /// Creates an [ImageContent] from a JSON map.
-  factory ImageContent.fromJson(Map<String, dynamic> json) => ImageContent(
-    type: (json['type'] as String?) ?? 'image',
-    data: json['data'],
-    mimeType: (json['mime_type'] ?? json['mimeType']) as String?,
-    resolution: json['resolution'] as String?,
-    uri: json['uri'] as String?,
-  );
+  factory ImageContent.fromJson(Map<String, dynamic> json) {
+    final rawAnnotations = json['annotations'];
+    return ImageContent(
+      type: (json['type'] as String?) ?? 'image',
+      data: json['data'],
+      mimeType: (json['mime_type'] ?? json['mimeType']) as String?,
+      resolution: json['resolution'] as String?,
+      uri: json['uri'] as String?,
+      annotations: rawAnnotations is List
+          ? _parseImageAnnotations(rawAnnotations)
+          : null,
+    );
+  }
 
   /// Serializes this [ImageContent] to a JSON map.
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -1669,6 +1682,8 @@ class ImageContent {
     if (mimeType != null) 'mime_type': mimeType,
     if (resolution != null) 'resolution': resolution,
     if (uri != null) 'uri': uri,
+    if (annotations != null)
+      'annotations': annotations!.map(_serializeImageAnnotation).toList(),
   };
 }
 
@@ -1936,5 +1951,221 @@ class VideoContent {
           : processing,
     if (resolution != null) 'resolution': resolution,
     if (uri != null) 'uri': uri,
+  };
+}
+
+List<Object> _parseImageAnnotations(List<dynamic> rawAnnotations) {
+  return rawAnnotations.map<Object>((item) {
+    if (item is ImageMetadata || item is ImageUrlCitation) return item as Object;
+    if (item is Map) {
+      final map = Map<String, dynamic>.from(item);
+      return switch (map['type']) {
+        'image_metadata' => ImageMetadata.fromJson(map),
+        'url_citation' => ImageUrlCitation.fromJson(map),
+        _ => map,
+      };
+    }
+    return item as Object;
+  }).toList();
+}
+
+Object _serializeImageAnnotation(Object item) {
+  if (item is ImageMetadata) {
+    return <String, dynamic>{...item.toJson(), 'type': 'image_metadata'};
+  }
+  if (item is ImageUrlCitation) {
+    return item.toJson();
+  }
+  return item;
+}
+
+/// Configuration for image interactions in the Interactions API.
+class ImageConfig {
+  /// Optional aspect ratio of the generated image (e.g. `'1:1'`, `'16:9'`).
+  final String? aspectRatio;
+
+  /// Optional generated image size (e.g. `'512'`, `'1K'`, `'2K'`, `'4K'`, `'8K'`).
+  final String? imageSize;
+
+  /// Controls whether the model can generate images of people
+  /// (`'allow_all'`, `'allow_adult'`, `'allow_none'`).
+  final String? personGeneration;
+
+  /// Controls whether the model can generate images of prominent people
+  /// (`'allow'`, `'block'`).
+  final String? prominentPeople;
+
+  /// Optional background transparency mode (`'auto'`, `'transparent'`, `'opaque'`).
+  final String? background;
+
+  /// Optional image task (`'upscale'`, `'svg_layering'`).
+  final String? task;
+
+  /// Creates an [ImageConfig].
+  ///
+  /// [background] and [task] accept either a wire [String] or an
+  /// [ImageBackground] / [ImageTask] enum value.
+  ImageConfig({
+    this.aspectRatio,
+    this.imageSize,
+    this.personGeneration,
+    this.prominentPeople,
+    Object? background,
+    Object? task,
+  }) : background = _normalizeImageEnumWire(background),
+       task = _normalizeImageEnumWire(task);
+
+  static String? _normalizeImageEnumWire(Object? value) {
+    if (value == null) return null;
+    if (value is ImageBackground) return value.name.toLowerCase();
+    if (value is ImageTask) return value.name.toLowerCase();
+    return value.toString();
+  }
+
+  /// Creates an [ImageConfig] from a JSON map.
+  factory ImageConfig.fromJson(Map<String, dynamic> json) => ImageConfig(
+    aspectRatio: (json['aspect_ratio'] ?? json['aspectRatio']) as String?,
+    imageSize: (json['image_size'] ?? json['imageSize']) as String?,
+    personGeneration:
+        (json['person_generation'] ?? json['personGeneration']) as String?,
+    prominentPeople:
+        (json['prominent_people'] ?? json['prominentPeople']) as String?,
+    background: json['background'],
+    task: json['task'],
+  );
+
+  /// Serializes this [ImageConfig] to a JSON map.
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    if (aspectRatio != null) 'aspect_ratio': aspectRatio,
+    if (imageSize != null) 'image_size': imageSize,
+    if (personGeneration != null) 'person_generation': personGeneration,
+    if (prominentPeople != null) 'prominent_people': prominentPeople,
+    if (background != null) 'background': background,
+    if (task != null) 'task': task,
+  };
+}
+
+/// Configuration for image output format in the Interactions API.
+class ImageResponseFormat {
+  /// Optional aspect ratio for the image output.
+  final String? aspectRatio;
+
+  /// Optional background transparency mode (`'auto'`, `'transparent'`, `'opaque'`).
+  final String? background;
+
+  /// Optional delivery mode for the image output.
+  final String? delivery;
+
+  /// Optional Cloud Storage URI to write the image output to.
+  final String? gcsUri;
+
+  /// Optional size of the image output (`'1K'`, `'2K'`, `'4K'`, `'8K'`).
+  final String? imageSize;
+
+  /// Optional MIME type of the image output (`'image/jpeg'`, `'image/png'`).
+  final String? mimeType;
+
+  /// Creates an [ImageResponseFormat].
+  ImageResponseFormat({
+    this.aspectRatio,
+    Object? background,
+    this.delivery,
+    this.gcsUri,
+    this.imageSize,
+    this.mimeType,
+  }) : background = ImageConfig._normalizeImageEnumWire(background);
+
+  /// Creates an [ImageResponseFormat] from a JSON map.
+  factory ImageResponseFormat.fromJson(Map<String, dynamic> json) =>
+      ImageResponseFormat(
+        aspectRatio: (json['aspect_ratio'] ?? json['aspectRatio']) as String?,
+        background: json['background'],
+        delivery: json['delivery'] as String?,
+        gcsUri: (json['gcs_uri'] ?? json['gcsUri']) as String?,
+        imageSize: (json['image_size'] ?? json['imageSize']) as String?,
+        mimeType: (json['mime_type'] ?? json['mimeType']) as String?,
+      );
+
+  /// Serializes this [ImageResponseFormat] to a JSON map.
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    if (aspectRatio != null) 'aspect_ratio': aspectRatio,
+    if (background != null) 'background': background,
+    if (delivery != null) 'delivery': delivery,
+    if (gcsUri != null) 'gcs_uri': gcsUri,
+    if (imageSize != null) 'image_size': imageSize,
+    if (mimeType != null) 'mime_type': mimeType,
+  };
+}
+
+/// A URL citation annotation for an [ImageContent] block.
+class ImageUrlCitation {
+  /// Fixed discriminator (`'url_citation'`).
+  final String type;
+
+  /// Optional URL of the grounding source.
+  final String? url;
+
+  /// Optional title of the grounding source.
+  final String? title;
+
+  /// Optional URL of the image from the source used for grounding.
+  final String? imageUrl;
+
+  /// Creates an [ImageUrlCitation].
+  const ImageUrlCitation({
+    this.type = 'url_citation',
+    this.url,
+    this.title,
+    this.imageUrl,
+  });
+
+  /// Creates an [ImageUrlCitation] from a JSON map.
+  factory ImageUrlCitation.fromJson(Map<String, dynamic> json) =>
+      ImageUrlCitation(
+        type: (json['type'] as String?) ?? 'url_citation',
+        url: json['url'] as String?,
+        title: json['title'] as String?,
+        imageUrl: (json['image_url'] ?? json['imageUrl']) as String?,
+      );
+
+  /// Serializes this [ImageUrlCitation] to a JSON map.
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'type': type,
+    if (url != null) 'url': url,
+    if (title != null) 'title': title,
+    if (imageUrl != null) 'image_url': imageUrl,
+  };
+}
+
+/// Streaming annotation delta emitted for model-generated image content.
+class ImageAnnotationDelta {
+  /// Fixed discriminator (`'image_annotation_delta'`).
+  final String type;
+
+  /// Citation and metadata annotations for model-generated image content.
+  final List<Object>? annotations;
+
+  /// Creates an [ImageAnnotationDelta].
+  const ImageAnnotationDelta({
+    this.type = 'image_annotation_delta',
+    this.annotations,
+  });
+
+  /// Creates an [ImageAnnotationDelta] from a JSON map.
+  factory ImageAnnotationDelta.fromJson(Map<String, dynamic> json) {
+    final rawAnnotations = json['annotations'];
+    return ImageAnnotationDelta(
+      type: (json['type'] as String?) ?? 'image_annotation_delta',
+      annotations: rawAnnotations is List
+          ? _parseImageAnnotations(rawAnnotations)
+          : null,
+    );
+  }
+
+  /// Serializes this [ImageAnnotationDelta] to a JSON map.
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'type': type,
+    if (annotations != null)
+      'annotations': annotations!.map(_serializeImageAnnotation).toList(),
   };
 }

@@ -180,6 +180,14 @@ class AuthTokensService {
     String? apiVersion,
     HttpOptions? httpOptions,
   }) async {
+    if (interactionId.isEmpty) {
+      throw ArgumentError.value(
+        interactionId,
+        'interactionId',
+        'A non-empty interaction ID is required.',
+      );
+    }
+    ApiClient.validateUrlPathParameter('interactionId', interactionId);
     final encodedId = Uri.encodeComponent(interactionId);
     final response = await _apiClient.post(
       'interactions/$encodedId/auth_tokens',
@@ -200,6 +208,22 @@ class AuthTokensService {
     String? apiVersion,
     HttpOptions? httpOptions,
   }) async {
+    if (interactionId.isEmpty) {
+      throw ArgumentError.value(
+        interactionId,
+        'interactionId',
+        'A non-empty interaction ID is required.',
+      );
+    }
+    if (authToken.isEmpty) {
+      throw ArgumentError.value(
+        authToken,
+        'authToken',
+        'A non-empty auth token is required.',
+      );
+    }
+    ApiClient.validateUrlPathParameter('interactionId', interactionId);
+    ApiClient.validateUrlPathParameter('authToken', authToken);
     final encodedId = Uri.encodeComponent(interactionId);
     final encodedToken = Uri.encodeComponent(authToken);
     await _apiClient.delete(

@@ -140,6 +140,9 @@ abstract final class InteractionModels {
   /// Gemini Nano Banana 2.1 image generation model (`gemini-nano-banana-2.1`).
   static const String geminiNanoBanana21 = 'gemini-nano-banana-2.1';
 
+  /// Gemini Nano Banana 3 image generation model (`gemini-nano-banana-3`).
+  static const String geminiNanoBanana3 = 'gemini-nano-banana-3';
+
   /// Gemini Robotics Embodied Reasoning 2 preview model (`gemini-robotics-er-2-preview`).
   static const String geminiRoboticsEr2Preview = 'gemini-robotics-er-2-preview';
 

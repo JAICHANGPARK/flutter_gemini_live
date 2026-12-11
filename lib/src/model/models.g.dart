@@ -101,6 +101,9 @@ Part _$PartFromJson(Map<String, dynamic> json) => Part(
   audioMetadata: json['audioMetadata'] == null
       ? null
       : AudioMetadata.fromJson(json['audioMetadata'] as Map<String, dynamic>),
+  imageMetadata: json['imageMetadata'] == null
+      ? null
+      : ImageMetadata.fromJson(json['imageMetadata'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PartToJson(Part instance) => <String, dynamic>{
@@ -124,6 +127,7 @@ Map<String, dynamic> _$PartToJson(Part instance) => <String, dynamic>{
   'documentMetadata': ?instance.documentMetadata?.toJson(),
   'spreadsheetMetadata': ?instance.spreadsheetMetadata?.toJson(),
   'audioMetadata': ?instance.audioMetadata?.toJson(),
+  'imageMetadata': ?instance.imageMetadata?.toJson(),
 };
 
 const _$MediaProcessingEnumMap = {
@@ -592,6 +596,11 @@ GenerationConfig _$GenerationConfigFromJson(Map<String, dynamic> json) =>
       ),
       streamFunctionCallArguments:
           json['stream_function_call_arguments'] as bool?,
+      cacheControl: json['cache_control'] == null
+          ? null
+          : RequestCacheControl.fromJson(
+              json['cache_control'] as Map<String, dynamic>,
+            ),
     );
 
 Map<String, dynamic> _$GenerationConfigToJson(GenerationConfig instance) =>
@@ -612,6 +621,7 @@ Map<String, dynamic> _$GenerationConfigToJson(GenerationConfig instance) =>
       'audio_transcription_config': ?instance.audioTranscriptionConfig,
       'labels': ?instance.labels,
       'stream_function_call_arguments': ?instance.streamFunctionCallArguments,
+      'cache_control': ?instance.cacheControl?.toJson(),
     };
 
 const _$ModalityEnumMap = {
@@ -1598,6 +1608,7 @@ WordInfo _$WordInfoFromJson(Map<String, dynamic> json) => WordInfo(
   word: json['word'] as String?,
   startOffset: json['startOffset'] as String?,
   endOffset: json['endOffset'] as String?,
+  languageCode: json['languageCode'] as String?,
 );
 
 Transcription _$TranscriptionFromJson(Map<String, dynamic> json) =>

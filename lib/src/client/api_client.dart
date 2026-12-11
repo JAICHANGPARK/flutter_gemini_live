@@ -20,7 +20,7 @@ import '../platform/runtime_info_stub.dart'
 /// per-request bearer credentials, populating `X-Server-Timeout`, and processing
 /// HTTP responses without leaking per-request headers into client defaults.
 class ApiClient {
-  static const _sdkVersion = '3.7.0';
+  static const _sdkVersion = '3.9.0';
 
   static final RegExp _charsetPattern = RegExp(
     r';\s*charset\s*=\s*"?([^\s;"]+)"?',
@@ -48,6 +48,47 @@ class ApiClient {
   /// explicit version is configured.
   static void setDefaultGoogleAiApiVersion([String? version]) {
     _defaultGoogleAiApiVersionOverride = version;
+  }
+
+  /// Validates a URL path parameter against control characters, reserved
+  /// query/fragment delimiters, disallowed percent-encoded sequences, and path
+  /// traversal segments (`.` or `..`).
+  ///
+  /// Throws [ArgumentError] if [value] contains unsafe characters or traversal
+  /// segments.
+  static void validateUrlPathParameter(String paramName, String value) {
+    for (var i = 0; i < value.length; i++) {
+      final code = value.codeUnitAt(i);
+      final ch = value[i];
+      if (code <= 0x20 ||
+          code == 0x7f ||
+          ch == '?' ||
+          ch == '#' ||
+          ch == '&' ||
+          ch == r'\' ||
+          ch == '{' ||
+          ch == '}') {
+        throw ArgumentError(
+          "Invalid URL path parameter '$paramName': contains disallowed character.",
+        );
+      }
+    }
+    final lower = value.toLowerCase();
+    for (final seq in const ['%2f', '%5c', '%3f', '%23', '%00', '%25']) {
+      if (lower.contains(seq)) {
+        throw ArgumentError(
+          "Invalid URL path parameter '$paramName': contains disallowed percent-encoded sequence.",
+        );
+      }
+    }
+    for (final segment in lower.split('/')) {
+      final baseSegment = segment.split(';').first.replaceAll('%2e', '.');
+      if (baseSegment == '.' || baseSegment == '..') {
+        throw ArgumentError(
+          "Invalid URL path parameter '$paramName': path traversal is not allowed.",
+        );
+      }
+    }
   }
 
   /// Resolves the default API key from the `GEMINI_API_KEY` or

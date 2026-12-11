@@ -410,9 +410,9 @@ void main() {
         expect(seenHeaders['x-goog-api-key'], 'plain-key');
         expect(
           seenHeaders['x-goog-api-client'],
-          'google-genai-sdk/3.7.0 dart/9.9',
+          'google-genai-sdk/3.9.0 dart/9.9',
         );
-        expect(seenHeaders['user-agent'], 'google-genai-sdk/3.7.0 dart/9.9');
+        expect(seenHeaders['user-agent'], 'google-genai-sdk/3.9.0 dart/9.9');
 
         final sentSetup =
             jsonDecode(channel.sentMessages.single as String)
@@ -2338,7 +2338,7 @@ void main() {
           ['x-goog-api-client'],
         );
         expect(mixedHeaders['user-agent'], contains('first/1 second/2'));
-        expect(mixedHeaders['user-agent'], contains('google-genai-sdk/3.7.0'));
+        expect(mixedHeaders['user-agent'], contains('google-genai-sdk/3.9.0'));
         expect(
           'first/1'.allMatches(mixedHeaders['user-agent']!).length,
           1,
@@ -3948,6 +3948,200 @@ void main() {
         );
         expect(receivedFromStartStream.single.text, 'chunk-ack');
         await streamSession.close();
+      },
+    );
+
+    test(
+      'Upstream 2026-12-11 (v3.8.0/v3.9.0) parity: ImageMetadata/ImageConfig/citations, WordInfo.languageCode, gemini-nano-banana-3, RequestCacheControl, validateUrlPathParameter, GenAICredentials redaction, and 3.9.0 telemetry',
+      () async {
+        // 1. Part.imageMetadata & ImageMetadata round-trip (camelCase & snake_case)
+        final part = Part(
+          inlineData: Blob(mimeType: 'image/png', data: 'AQID'),
+          imageMetadata: const ImageMetadata(
+            referenceType: ImageReferenceType.MASK,
+          ),
+        );
+        final partJson = part.toJson();
+        expect(partJson['imageMetadata'], {'reference_type': 'MASK'});
+        final reparsedPart = Part.fromJson(const {
+          'inline_data': {'mimeType': 'image/png', 'data': 'AQID'},
+          'image_metadata': {'referenceType': 'base_image'},
+        });
+        expect(
+          reparsedPart.imageMetadata?.referenceType,
+          ImageReferenceType.BASE_IMAGE,
+        );
+
+        // 2. ImageConfig, ImageResponseFormat, ImageUrlCitation, ImageAnnotationDelta, ImageContent.annotations
+        final imageConfig = ImageConfig(
+          aspectRatio: '16:9',
+          imageSize: '8K',
+          personGeneration: 'allow_adult',
+          prominentPeople: 'block',
+          background: ImageBackground.TRANSPARENT,
+          task: ImageTask.UPSCALE,
+        );
+        expect(ImageConfig.fromJson(imageConfig.toJson()).toJson(), {
+          'aspect_ratio': '16:9',
+          'image_size': '8K',
+          'person_generation': 'allow_adult',
+          'prominent_people': 'block',
+          'background': 'transparent',
+          'task': 'upscale',
+        });
+
+        final responseFormat = ImageResponseFormat(
+          aspectRatio: '1:1',
+          background: 'opaque',
+          delivery: 'inline',
+          gcsUri: 'gs://bucket/out.png',
+          imageSize: '8K',
+          mimeType: 'image/png',
+        );
+        expect(
+          ImageResponseFormat.fromJson(responseFormat.toJson()).toJson(),
+          {
+            'aspect_ratio': '1:1',
+            'background': 'opaque',
+            'delivery': 'inline',
+            'gcs_uri': 'gs://bucket/out.png',
+            'image_size': '8K',
+            'mime_type': 'image/png',
+          },
+        );
+
+        final annotatedImage = ImageContent(
+          data: <int>[1, 2, 3],
+          mimeType: 'image/png',
+          annotations: [
+            const ImageMetadata(referenceType: ImageReferenceType.BASE_IMAGE),
+            const ImageUrlCitation(
+              url: 'https://example.com/page',
+              title: 'Example Page',
+              imageUrl: 'https://example.com/img.png',
+            ),
+          ],
+        );
+        final reparsedImage = ImageContent.fromJson(annotatedImage.toJson());
+        expect(reparsedImage.annotations?.length, 2);
+        expect(
+          (reparsedImage.annotations?[0] as ImageMetadata).referenceType,
+          ImageReferenceType.BASE_IMAGE,
+        );
+        expect(
+          (reparsedImage.annotations?[1] as ImageUrlCitation).imageUrl,
+          'https://example.com/img.png',
+        );
+
+        final annotationDelta = ImageAnnotationDelta.fromJson(const {
+          'type': 'image_annotation_delta',
+          'annotations': [
+            {
+              'type': 'url_citation',
+              'url': 'https://example.com',
+              'image_url': 'https://example.com/thumb.png',
+            },
+          ],
+        });
+        expect(annotationDelta.toJson()['annotations'], [
+          {
+            'type': 'url_citation',
+            'url': 'https://example.com',
+            'image_url': 'https://example.com/thumb.png',
+          },
+        ]);
+
+        // 3. WordInfo.languageCode
+        final wordInfo = WordInfo.fromJson(const {
+          'word': 'hola',
+          'start_offset': '0.1s',
+          'end_offset': '0.4s',
+          'language_code': 'es',
+        });
+        expect(wordInfo.word, 'hola');
+        expect(wordInfo.startOffset, '0.1s');
+        expect(wordInfo.endOffset, '0.4s');
+        expect(wordInfo.languageCode, 'es');
+
+        // 4. InteractionModels.geminiNanoBanana3
+        expect(InteractionModels.geminiNanoBanana3, 'gemini-nano-banana-3');
+
+        // 5. RequestCacheControl & GenerationConfig.cacheControl
+        final genConfig = GenerationConfig(
+          cacheControl: const RequestCacheControl(
+            mode: RequestCacheControlMode.OFF,
+          ),
+        );
+        expect(genConfig.toJson()['cache_control'], {'mode': 'OFF'});
+        expect(
+          GenerationConfig.fromJson(const {
+            'cacheControl': {'mode': 'off'},
+          }).cacheControl?.mode,
+          RequestCacheControlMode.OFF,
+        );
+
+        // 6. ApiClient.validateUrlPathParameter & service wiring
+        expect(
+          () => ApiClient.validateUrlPathParameter('id', 'blob..v1.png'),
+          returnsNormally,
+        );
+        for (final unsafe in const [
+          '../models',
+          '%2e%2e/models',
+          '..;jsessionid=1',
+          r'a\b',
+          'id?x=1',
+          'id#frag',
+          '%252e%252e',
+          'bad\nid',
+        ]) {
+          expect(
+            () => ApiClient.validateUrlPathParameter('id', unsafe),
+            throwsArgumentError,
+          );
+        }
+
+        final voicesSvc = GeminiVoicesService(apiKey: 'k');
+        await expectLater(voicesSvc.getVoice('../secret'), throwsArgumentError);
+        await expectLater(
+          voicesSvc.deleteVoice('voices/a/b'),
+          throwsArgumentError,
+        );
+        voicesSvc.close();
+
+        final tokensClient = GoogleGenAI(apiKey: 'k');
+        await expectLater(
+          tokensClient.authTokens.createForInteraction('../bad'),
+          throwsArgumentError,
+        );
+        await expectLater(
+          tokensClient.authTokens.deleteForInteraction('ok-id', 'bad?tok'),
+          throwsArgumentError,
+        );
+        tokensClient.close();
+
+        expect(
+          () => LiveService.normalizeModelName('%2e%2e/models'),
+          throwsArgumentError,
+        );
+
+        // 7. GenAICredentials.toString() redacts secret token
+        final creds = GenAICredentials(
+          token: 'super-secret-token',
+          quotaProjectId: 'my-project',
+        );
+        final credsStr = creds.toString();
+        expect(credsStr, isNot(contains('super-secret-token')));
+        expect(credsStr, contains('[REDACTED]'));
+        expect(credsStr, contains('my-project'));
+
+        // 8. ApiClient telemetry header uses 3.9.0
+        final telemetryClient = ApiClient(apiKey: 'k');
+        final reqHeaders = await telemetryClient.buildRequestHeaders(
+          const <String, String>{},
+        );
+        expect(reqHeaders['x-goog-api-client'], contains('google-genai-sdk/3.9.0'));
+        telemetryClient.close();
       },
     );
   });

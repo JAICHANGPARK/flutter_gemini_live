@@ -1,3 +1,20 @@
+## 2026.12.11
+
+### Added & Fixed (Upstream Parity with `js-genai` 3.9.0 & `python-genai` 3.9.0)
+- **Image Metadata, Config, Response Format, & Citations (`ImageMetadata`, `Part.imageMetadata`, `ImageConfig`, `ImageResponseFormat`, `ImageUrlCitation`, `ImageAnnotationDelta`)**:
+  - Added `ImageReferenceType` (`REFERENCE_TYPE_UNSPECIFIED`, `BASE_IMAGE`, `MASK`), `ImageBackground` (`BACKGROUND_UNSPECIFIED`, `AUTO`, `TRANSPARENT`, `OPAQUE`), `ImageTask` (`TASK_UNSPECIFIED`, `UPSCALE`, `SVG_LAYERING`), `ImageMetadata`, and `Part.imageMetadata`.
+  - Added Interactions `ImageConfig` (`background`, `task`, `personGeneration`, `prominentPeople`), `ImageResponseFormat` (`8K`, `image/png`, `background`, `gcsUri`), `ImageUrlCitation`, `ImageAnnotationDelta`, and `ImageContent.annotations`.
+- **Word-Level Language Detection (`WordInfo.languageCode`)**:
+  - Added `languageCode` (`language_code` / `languageCode`) to `WordInfo` for BCP-47 detected language codes in verbatim transcription mode.
+- **Request-Level Prefix Cache Control & Model Catalog (`RequestCacheControl`, `InteractionModels.geminiNanoBanana3`)**:
+  - Added `RequestCacheControlMode` (`MODE_UNSPECIFIED`, `OFF`), `RequestCacheControl`, and `GenerationConfig.cacheControl`.
+  - Added `InteractionModels.geminiNanoBanana3` (`'gemini-nano-banana-3'`).
+- **URL Path Parameter Validation & Credential Redaction (`ApiClient.validateUrlPathParameter`, `GenAICredentials`)**:
+  - Added `ApiClient.validateUrlPathParameter()` rejecting control characters, `?`/`#`/`&`/`\`/`{`/`}`, disallowed percent-encoded sequences, and `.`/`..` path traversal across `GeminiVoicesService`, `AuthTokensService`, and `LiveService.normalizeModelName()`.
+  - Updated `GenAICredentials.toString()` to redact `token` as `[REDACTED]`, and refreshed `MediaProcessing` / `AutomaticActivityDetection.prefixPaddingMs` Dartdocs.
+- **SDK Client Telemetry Alignment (`3.9.0`)**:
+  - Updated `google-genai-sdk` telemetry headers across `ApiClient`, `LiveService`, `LiveMusicService`, and `InteractionsService` to `3.9.0`.
+
 ## 2026.12.6
 
 ### Added & Fixed (Live Interactions & Upstream Parity)

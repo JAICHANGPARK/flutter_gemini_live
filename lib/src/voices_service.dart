@@ -87,6 +87,10 @@ class GeminiVoicesService {
   /// Gets a custom stored voice by resource ID (e.g. `voice_abc123`).
   Future<VoiceResource> getVoice(String id) async {
     final cleanId = id.startsWith('voices/') ? id.substring(7) : id;
+    if (cleanId.isEmpty || cleanId.contains('/')) {
+      throw ArgumentError.value(id, 'id', 'Invalid voice resource ID.');
+    }
+    ApiClient.validateUrlPathParameter('voiceId', cleanId);
     final json = await _apiClient.get('voices/$cleanId');
     return VoiceResource.fromJson(json);
   }
@@ -94,6 +98,10 @@ class GeminiVoicesService {
   /// Deletes a custom stored voice by resource ID (e.g. `voice_abc123`).
   Future<DeleteVoiceResponse> deleteVoice(String id) async {
     final cleanId = id.startsWith('voices/') ? id.substring(7) : id;
+    if (cleanId.isEmpty || cleanId.contains('/')) {
+      throw ArgumentError.value(id, 'id', 'Invalid voice resource ID.');
+    }
+    ApiClient.validateUrlPathParameter('voiceId', cleanId);
     final json = await _apiClient.delete('voices/$cleanId');
     return DeleteVoiceResponse.fromJson(json);
   }
