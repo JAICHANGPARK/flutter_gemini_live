@@ -20,7 +20,9 @@ import '../platform/runtime_info_stub.dart'
 /// per-request bearer credentials, populating `X-Server-Timeout`, and processing
 /// HTTP responses without leaking per-request headers into client defaults.
 class ApiClient {
-  static const _sdkVersion = '3.9.0';
+  /// Upstream `@google/genai` / `google-genai` SDK version reported in
+  /// `User-Agent` and `x-goog-api-client` telemetry headers.
+  static const String sdkVersion = '3.9.0';
 
   static final RegExp _charsetPattern = RegExp(
     r';\s*charset\s*=\s*"?([^\s;"]+)"?',
@@ -193,7 +195,7 @@ class ApiClient {
   static void appendLibraryVersionHeaders(Map<String, String> headers) {
     collapseHeaderCaseVariants(headers, 'user-agent');
     collapseHeaderCaseVariants(headers, 'x-goog-api-client');
-    final libraryLabel = 'google-genai-sdk/$_sdkVersion';
+    final libraryLabel = 'google-genai-sdk/$sdkVersion';
     final languageLabel = 'dart/${runtime_info.dartVersion()}';
     final versionHeaderValue = '$libraryLabel $languageLabel';
 
@@ -568,7 +570,7 @@ class ApiClient {
   ]) async {
     final patched = httpOptions.merge(requestHttpOptions);
     final sdkHeader =
-        'google-genai-sdk/$_sdkVersion dart/${runtime_info.dartVersion()}';
+        'google-genai-sdk/$sdkVersion dart/${runtime_info.dartVersion()}';
     // Copy so per-request headers do not become client defaults.
     final reqHeaders = <String, String>{
       'User-Agent': sdkHeader,
@@ -590,22 +592,67 @@ class ApiClient {
 
     populateServerTimeoutHeader(reqHeaders, patched.timeout);
 
-    if (credentials != null) {
-      final token = await credentials!.resolveToken();
-      if (token != null &&
-          token.isNotEmpty &&
-          !reqHeaders.containsKey('Authorization')) {
-        reqHeaders['Authorization'] = 'Bearer $token';
-      }
-      final quotaProject = credentials!.quotaProjectId;
-      if (quotaProject != null &&
-          quotaProject.isNotEmpty &&
-          !reqHeaders.containsKey('x-goog-user-project')) {
-        reqHeaders['x-goog-user-project'] = quotaProject;
-      }
-    }
+    await applyCredentialsHeaders(reqHeaders, credentials);
 
     return reqHeaders;
+  }
+
+  /// Resolves [credentials] and populates `Authorization: Bearer <token>` and
+  /// `x-goog-user-project` on [headers] when not already present.
+  static Future<void> applyCredentialsHeaders(
+    Map<String, dynamic> headers,
+    GenAICredentials? credentials, {
+    bool caseInsensitive = false,
+  }) async {
+    if (credentials == null) return;
+
+    bool hasHeader(String name) {
+      if (!caseInsensitive) return headers.containsKey(name);
+      final lower = name.toLowerCase();
+      return headers.keys.any((k) => k.toLowerCase() == lower);
+    }
+
+    final token = await credentials.resolveToken();
+    if (token != null && token.isNotEmpty && !hasHeader('Authorization')) {
+      headers['Authorization'] = 'Bearer $token';
+    }
+    final quotaProject = credentials.quotaProjectId;
+    if (quotaProject != null &&
+        quotaProject.isNotEmpty &&
+        !hasHeader('x-goog-user-project')) {
+      headers['x-goog-user-project'] = quotaProject;
+    }
+  }
+
+  /// Builds WebSocket handshake headers with SDK telemetry, collapsed caller
+  /// header case-variants, and resolved [credentials].
+  static Future<Map<String, dynamic>> buildWebSocketHandshakeHeaders({
+    required String apiKey,
+    HttpOptions? httpOptions,
+    GenAICredentials? credentials,
+    required String dartVersion,
+    bool includeMcpUsage = false,
+  }) async {
+    final userAgent = 'google-genai-sdk/$sdkVersion dart/$dartVersion';
+    final apiClientHeader = includeMcpUsage
+        ? '$userAgent mcp_used/unknown'
+        : userAgent;
+    final callerHeaders = httpOptions?.headers != null
+        ? Map<String, String>.from(httpOptions!.headers!)
+        : null;
+    if (callerHeaders != null) {
+      collapseHeaderCaseVariants(callerHeaders, 'user-agent');
+      collapseHeaderCaseVariants(callerHeaders, 'x-goog-api-client');
+    }
+    final headers = <String, dynamic>{
+      'Content-Type': 'application/json',
+      if (apiKey.isNotEmpty) 'x-goog-api-key': apiKey,
+      'x-goog-api-client': apiClientHeader,
+      'user-agent': userAgent,
+      ...?callerHeaders,
+    };
+    await applyCredentialsHeaders(headers, credentials);
+    return headers;
   }
 
   /// Returns whether [error] is a transient failure eligible for retry under

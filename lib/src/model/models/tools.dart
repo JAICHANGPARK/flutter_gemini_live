@@ -166,8 +166,7 @@ class FunctionResponseBlob {
   factory FunctionResponseBlob.fromJson(Map<String, dynamic> json) =>
       _$FunctionResponseBlobFromJson({
         ...json,
-        if (json['data'] is List<int>)
-          'data': base64Encode(json['data'] as List<int>),
+        if (json['data'] != null) 'data': encodeBase64FileInput(json['data']),
         if (!json.containsKey('mime_type') && json.containsKey('mimeType'))
           'mime_type': json['mimeType'],
         if (!json.containsKey('display_name') &&

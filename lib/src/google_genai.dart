@@ -156,14 +156,14 @@ class GoogleGenAI {
     this.credentials,
     this.logger,
   }) : apiKey = apiKey ?? ApiClient.resolveDefaultApiKey(),
-       httpOptions = _parseHttpOptions(httpOptions),
+       httpOptions = HttpOptions.parse(httpOptions),
        apiVersion =
-           _parseHttpOptions(httpOptions)?.apiVersion ??
+           HttpOptions.parse(httpOptions)?.apiVersion ??
            apiVersion ??
            ApiClient.resolveDefaultApiVersion(),
        isDefaultApiVersion = !ApiClient.hasConfiguredApiVersion(
          apiVersion: apiVersion,
-         httpOptions: _parseHttpOptions(httpOptions),
+         httpOptions: HttpOptions.parse(httpOptions),
        ) {
     // Initialize the internal API client with the provided credentials and HTTP client.
     _apiClient = ApiClient(
@@ -202,19 +202,6 @@ class GoogleGenAI {
       credentials: credentials,
       authTokens: authTokens,
       logger: logger,
-    );
-  }
-
-  static HttpOptions? _parseHttpOptions(Object? value) {
-    if (value == null) return null;
-    if (value is HttpOptions) return value;
-    if (value is Map<String, dynamic>) {
-      return HttpOptions.fromJson(value);
-    }
-    throw ArgumentError.value(
-      value,
-      'httpOptions',
-      'Must be an HttpOptions or Map<String, dynamic>.',
     );
   }
 

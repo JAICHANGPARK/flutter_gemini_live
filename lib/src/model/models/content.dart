@@ -220,10 +220,7 @@ class Blob {
   Uint8List get bytes => base64Decode(data);
 
   factory Blob.fromJson(Map<String, dynamic> json) {
-    final rawData = json['data'];
-    final encodedData = rawData is List<int>
-        ? base64Encode(rawData)
-        : rawData as String;
+    final encodedData = encodeBase64FileInput(json['data'])!;
     return _$BlobFromJson(<String, dynamic>{
       'mimeType': (json['mimeType'] ?? json['mime_type']) as String,
       'data': encodedData,

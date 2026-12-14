@@ -466,7 +466,6 @@ class InteractionWebSocketConnection {
 /// Service for Live Interactions WebSocket connections and interaction-scoped
 /// ephemeral authentication tokens.
 class InteractionsService {
-  static const _sdkVersion = '3.9.0';
   static const Duration defaultTimeout = Duration(seconds: 30);
 
   /// The Gemini Developer API key or ephemeral auth token.
@@ -575,7 +574,7 @@ class InteractionsService {
     Map<String, String>? extraHeaders,
     String? apiRevision,
     required bool supportsHeaders,
-    String sdkVersion = _sdkVersion,
+    String sdkVersion = ApiClient.sdkVersion,
     String? dartVersion,
   }) async {
     final effectiveDartVersion = dartVersion ?? LiveService.dartVersion();
@@ -599,15 +598,12 @@ class InteractionsService {
 
     if (apiKey.isNotEmpty) {
       setHeaderCaseInsensitive('x-goog-api-key', apiKey);
-    } else if (credentials != null) {
-      final token = await credentials.resolveToken();
-      if (token != null && token.isNotEmpty) {
-        setHeaderCaseInsensitive('Authorization', 'Bearer $token');
-      }
-      final quotaProject = credentials.quotaProjectId;
-      if (quotaProject != null && quotaProject.isNotEmpty) {
-        setHeaderCaseInsensitive('x-goog-user-project', quotaProject);
-      }
+    } else {
+      await ApiClient.applyCredentialsHeaders(
+        headers,
+        credentials,
+        caseInsensitive: true,
+      );
     }
 
     if (httpOptions?.headers != null) {

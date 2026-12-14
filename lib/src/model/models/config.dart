@@ -158,6 +158,26 @@ class GenerationConfig {
       });
 
   Map<String, dynamic> toJson() => _$GenerationConfigToJson(this);
+
+  /// Returns a plain [GenerationConfig] containing only base generation fields.
+  GenerationConfig toBaseGenerationConfig({bool includeLabels = true}) =>
+      GenerationConfig(
+        temperature: temperature,
+        topK: topK,
+        topP: topP,
+        maxOutputTokens: maxOutputTokens,
+        responseModalities: responseModalities,
+        mediaResolution: mediaResolution,
+        seed: seed,
+        speechConfig: speechConfig,
+        thinkingConfig: thinkingConfig,
+        enableAffectiveDialog: enableAffectiveDialog,
+        translationConfig: translationConfig,
+        audioTranscriptionConfig: audioTranscriptionConfig,
+        labels: includeLabels ? labels : null,
+        streamFunctionCallArguments: streamFunctionCallArguments,
+        cacheControl: cacheControl,
+      );
 }
 
 
@@ -661,6 +681,21 @@ class HttpOptions {
     this.asyncClientArgs,
   });
 
+  /// Parses an [HttpOptions] from `null`, an [HttpOptions] instance, or a
+  /// `Map<String, dynamic>`.
+  static HttpOptions? parse(Object? value) {
+    if (value == null) return null;
+    if (value is HttpOptions) return value;
+    if (value is Map<String, dynamic>) {
+      return HttpOptions.fromJson(value);
+    }
+    throw ArgumentError.value(
+      value,
+      'httpOptions',
+      'Must be an HttpOptions or Map<String, dynamic>.',
+    );
+  }
+
   /// Creates [HttpOptions] from a JSON map (supports both `camelCase` and `snake_case`).
   factory HttpOptions.fromJson(Map<String, dynamic> json) {
     final normalized = <String, dynamic>{
@@ -942,6 +977,7 @@ class LiveConnectConfig extends GenerationConfig {
     super.audioTranscriptionConfig,
     super.labels,
     super.streamFunctionCallArguments,
+    super.cacheControl,
     Object? systemInstruction,
     List<Object>? tools,
     this.realtimeInputConfig,
@@ -954,26 +990,15 @@ class LiveConnectConfig extends GenerationConfig {
     this.avatarConfig,
     this.safetySettings,
     this.historyConfig,
-  }) : httpOptions = _parseConfigHttpOptions(httpOptions),
-       systemInstruction = _parseConfigSystemInstruction(systemInstruction),
-       tools = _extractTools(tools),
-       callableTools = _extractCallableTools(tools),
-       super(speechConfig: _parseConfigSpeechConfig(speechConfig));
+  }) : httpOptions = HttpOptions.parse(httpOptions),
+       systemInstruction = parseSystemInstruction(systemInstruction),
+       tools = extractTools(tools),
+       callableTools = extractCallableTools(tools),
+       super(speechConfig: parseSpeechConfig(speechConfig));
 
-  static HttpOptions? _parseConfigHttpOptions(Object? value) {
-    if (value == null) return null;
-    if (value is HttpOptions) return value;
-    if (value is Map<String, dynamic>) {
-      return HttpOptions.fromJson(value);
-    }
-    throw ArgumentError.value(
-      value,
-      'httpOptions',
-      'Must be an HttpOptions or Map<String, dynamic>.',
-    );
-  }
-
-  static Content? _parseConfigSystemInstruction(Object? value) {
+  /// Parses a [Content] system instruction from a [Content], [String], [Part],
+  /// `List<Part>`, `List<String>`, or `Map<String, dynamic>`.
+  static Content? parseSystemInstruction(Object? value) {
     if (value == null) return null;
     if (value is Content) return value;
     if (value is String) {
@@ -991,14 +1016,29 @@ class LiveConnectConfig extends GenerationConfig {
       }
       return Content(parts: [Part.fromJson(value)], role: 'user');
     }
+    if (value is List) {
+      final parts = value.map<Part>((item) {
+        if (item is Part) return item;
+        if (item is String) return Part(text: item);
+        if (item is Map<String, dynamic>) return Part.fromJson(item);
+        throw ArgumentError.value(
+          item,
+          'systemInstruction',
+          'Each part in systemInstruction must be a Part, String, or Map<String, dynamic>.',
+        );
+      }).toList();
+      return Content(parts: parts, role: 'user');
+    }
     throw ArgumentError.value(
       value,
       'systemInstruction',
-      'Must be a Content, String, Part, List<Part>, or Map<String, dynamic>.',
+      'Must be a Content, String, Part, List<Part>, List<String>, or Map<String, dynamic>.',
     );
   }
 
-  static SpeechConfig? _parseConfigSpeechConfig(Object? value) {
+  /// Parses a [SpeechConfig] from a [SpeechConfig], [GeminiLiveVoice], voice
+  /// name [String], or `Map<String, dynamic>`.
+  static SpeechConfig? parseSpeechConfig(Object? value) {
     if (value == null) return null;
     if (value is SpeechConfig) return value;
     if (value is GeminiLiveVoice) return SpeechConfig.fromLiveVoice(value);
@@ -1019,7 +1059,9 @@ class LiveConnectConfig extends GenerationConfig {
     );
   }
 
-  static List<Tool>? _extractTools(List<Object>? rawTools) {
+  /// Extracts synchronous [Tool] definitions from a mixed list of [Tool],
+  /// [CallableTool], and `Map<String, dynamic>` items.
+  static List<Tool>? extractTools(List<Object>? rawTools) {
     if (rawTools == null) return null;
     final list = <Tool>[];
     for (final item in rawTools) {
@@ -1038,7 +1080,8 @@ class LiveConnectConfig extends GenerationConfig {
     return list;
   }
 
-  static List<CallableTool>? _extractCallableTools(List<Object>? rawTools) {
+  /// Extracts asynchronous [CallableTool] instances from [rawTools].
+  static List<CallableTool>? extractCallableTools(List<Object>? rawTools) {
     if (rawTools == null) return null;
     final list = rawTools.whereType<CallableTool>().toList();
     return list.isEmpty ? null : list;
@@ -1088,6 +1131,7 @@ class LiveConnectConfig extends GenerationConfig {
       audioTranscriptionConfig: base.audioTranscriptionConfig,
       labels: base.labels,
       streamFunctionCallArguments: base.streamFunctionCallArguments,
+      cacheControl: base.cacheControl,
       systemInstruction: rawSys,
       tools: rawTools?.cast<Object>(),
       realtimeInputConfig: rawRealtime == null

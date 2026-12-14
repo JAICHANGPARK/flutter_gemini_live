@@ -255,43 +255,9 @@ class LiveClientContextUpdate {
   LiveClientContextUpdate({
     Object? systemInstruction,
     Object? tools,
-  }) : systemInstruction = _parseContextSystemInstruction(systemInstruction),
+  }) : systemInstruction =
+           LiveConnectConfig.parseSystemInstruction(systemInstruction),
        tools = _parseContextTools(tools);
-
-  static Content? _parseContextSystemInstruction(Object? value) {
-    if (value == null) return null;
-    if (value is Content) return value;
-    if (value is String) {
-      return Content(parts: [Part(text: value)], role: 'user');
-    }
-    if (value is Part) {
-      return Content(parts: [value], role: 'user');
-    }
-    if (value is Map<String, dynamic>) {
-      if (value.containsKey('parts') || value.containsKey('role')) {
-        return Content.fromJson(value);
-      }
-      return Content(parts: [Part.fromJson(value)], role: 'user');
-    }
-    if (value is List) {
-      final parts = value.map<Part>((item) {
-        if (item is Part) return item;
-        if (item is String) return Part(text: item);
-        if (item is Map<String, dynamic>) return Part.fromJson(item);
-        throw ArgumentError.value(
-          item,
-          'systemInstruction',
-          'Each part in systemInstruction must be a Part, String, or Map<String, dynamic>.',
-        );
-      }).toList();
-      return Content(parts: parts, role: 'user');
-    }
-    throw ArgumentError.value(
-      value,
-      'systemInstruction',
-      'Must be a String, Part, List<Part>, Map<String, dynamic>, or Content.',
-    );
-  }
 
   static LiveClientContextUpdateTools? _parseContextTools(Object? value) {
     if (value == null) return null;

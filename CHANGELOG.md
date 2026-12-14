@@ -1,3 +1,18 @@
+## 2026.12.14
+
+### Improved & Fixed (Client/Model Deduplication & Live Parity)
+- **Unified SDK Telemetry, Credential Headers, & WebSocket Handshake Assembly (`ApiClient`)**:
+  - Promoted `ApiClient.sdkVersion` (`'3.9.0'`) as the single source of truth and added `ApiClient.applyCredentialsHeaders()` and `ApiClient.buildWebSocketHandshakeHeaders()`.
+  - Updated `LiveService`, `LiveMusicService`, and `InteractionsService` to delegate SDK version headers, `GenAICredentials` (`Authorization`, `x-goog-user-project`), and WebSocket handshake headers to `ApiClient`, eliminating duplicated header assembly across services.
+- **Consolidated Config Parsers, `GenerationConfig` Cloning, & `cacheControl` Propagation**:
+  - Added `HttpOptions.parse()`, `GenerationConfig.toBaseGenerationConfig({bool includeLabels = true})`, and shared `LiveConnectConfig` helpers (`parseSystemInstruction()`, `parseSpeechConfig()`, `extractTools()`, `extractCallableTools()`).
+  - Deduplicated parsing in `GoogleGenAI`, `LiveClientSetup`, `LiveService`, and `AuthTokensService.superGenerationJson()`, and propagated `LiveConnectConfig.cacheControl` through `LiveService._normalizeGenerationConfig()`.
+- **Unified Binary Base64 Decoding & Live Interactions Event Parity**:
+  - Unified `Blob.fromJson()`, `VoiceAudioData.fromJson()`, and `FunctionResponseBlob.fromJson()` onto `encodeBase64FileInput()`.
+  - Added `LiveInteractionEventTypes.inputAudioStop` (`'input.audio.stop'`).
+- **Modularized Service & Parity Test Suite**:
+  - Extracted shared HTTP/WebSocket mocks to `test/helpers/mock_transports.dart` and moved upstream parity & refactor parity tests to `test/upstream_parity_test.dart`, trimming `test/service_coverage_test.dart`.
+
 ## 2026.12.11
 
 ### Added & Fixed (Upstream Parity with `js-genai` 3.9.0 & `python-genai` 3.9.0)

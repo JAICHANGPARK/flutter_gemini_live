@@ -237,13 +237,13 @@ class LiveConnectParameters {
     this.enableAffectiveDialog,
     Object? httpOptions,
   }) : systemInstruction =
-           _parseSystemInstruction(systemInstruction) ??
+           LiveConnectConfig.parseSystemInstruction(systemInstruction) ??
            (config is LiveConnectConfig ? config.systemInstruction : null),
        tools =
-           _extractSyncTools(tools) ??
+           LiveConnectConfig.extractTools(tools) ??
            (config is LiveConnectConfig ? config.tools : null),
        callableTools =
-           _extractCallableTools(tools) ??
+           LiveConnectConfig.extractCallableTools(tools) ??
            (config is LiveConnectConfig ? config.callableTools : null),
        realtimeInputConfig =
            realtimeInputConfig ??
@@ -288,23 +288,10 @@ class LiveConnectParameters {
                ? config.generationConfig?.labels
                : null),
        translationConfig = translationConfig ?? config?.translationConfig,
-       speechConfig = _parseSpeechConfig(speechConfig),
+       speechConfig = LiveConnectConfig.parseSpeechConfig(speechConfig),
        httpOptions =
-           _parseHttpOptions(httpOptions) ??
+           HttpOptions.parse(httpOptions) ??
            (config is LiveConnectConfig ? config.httpOptions : null);
-
-  static HttpOptions? _parseHttpOptions(Object? value) {
-    if (value == null) return null;
-    if (value is HttpOptions) return value;
-    if (value is Map<String, dynamic>) {
-      return HttpOptions.fromJson(value);
-    }
-    throw ArgumentError.value(
-      value,
-      'httpOptions',
-      'Must be an HttpOptions or Map<String, dynamic>.',
-    );
-  }
 
   static GenerationConfig? _parseConnectConfig(Object? value) {
     if (value == null) return null;
@@ -318,77 +305,6 @@ class LiveConnectParameters {
       'Must be a LiveConnectConfig, GenerationConfig, or Map<String, dynamic>.',
     );
   }
-
-  static List<Tool>? _extractSyncTools(List<Object>? rawTools) {
-    if (rawTools == null) return null;
-    final list = <Tool>[];
-    for (final item in rawTools) {
-      if (item is Tool) {
-        list.add(item);
-      } else if (item is Map<String, dynamic>) {
-        list.add(Tool.fromJson(item));
-      } else if (item is! CallableTool) {
-        throw ArgumentError.value(
-          item,
-          'tools',
-          'Each tool must be a Tool, CallableTool, or Map<String, dynamic>.',
-        );
-      }
-    }
-    return list;
-  }
-
-  static List<CallableTool>? _extractCallableTools(List<Object>? rawTools) {
-    if (rawTools == null) return null;
-    final list = rawTools.whereType<CallableTool>().toList();
-    return list.isEmpty ? null : list;
-  }
-
-  static Content? _parseSystemInstruction(Object? value) {
-    if (value == null) return null;
-    if (value is Content) return value;
-    if (value is String) {
-      return Content(parts: [Part(text: value)], role: 'user');
-    }
-    if (value is Part) {
-      return Content(parts: [value], role: 'user');
-    }
-    if (value is List<Part>) {
-      return Content(parts: value, role: 'user');
-    }
-    if (value is Map<String, dynamic>) {
-      if (value.containsKey('parts') || value.containsKey('role')) {
-        return Content.fromJson(value);
-      }
-      return Content(parts: [Part.fromJson(value)], role: 'user');
-    }
-    throw ArgumentError.value(
-      value,
-      'systemInstruction',
-      'Must be a Content, String, Part, List<Part>, or Map<String, dynamic>.',
-    );
-  }
-
-  static SpeechConfig? _parseSpeechConfig(Object? value) {
-    if (value == null) return null;
-    if (value is SpeechConfig) return value;
-    if (value is GeminiLiveVoice) return SpeechConfig.fromLiveVoice(value);
-    if (value is String) {
-      return SpeechConfig(
-        voiceConfig: VoiceConfig(
-          prebuiltVoiceConfig: PrebuiltVoiceConfig(voiceName: value),
-        ),
-      );
-    }
-    if (value is Map<String, dynamic>) {
-      return SpeechConfig.fromJson(value);
-    }
-    throw ArgumentError.value(
-      value,
-      'speechConfig',
-      'Must be a SpeechConfig, GeminiLiveVoice, String (voiceName), or Map<String, dynamic>.',
-    );
-  }
 }
 
 // ============================================================================
@@ -397,8 +313,6 @@ class LiveConnectParameters {
 
 /// Service for connecting to the Gemini Live API via WebSocket.
 class LiveService {
-  static const _sdkVersion = '3.9.0';
-
   /// The Gemini Developer API key or ephemeral client auth token.
   final String apiKey;
 
@@ -452,10 +366,10 @@ class LiveService {
     WebSocketConnector? connector,
     Duration setupTimeout = const Duration(seconds: 10),
     String Function()? dartVersionProvider,
-  }) : httpOptions = LiveConnectParameters._parseHttpOptions(httpOptions),
+  }) : httpOptions = HttpOptions.parse(httpOptions),
        supportsHeaders = supportsHeaders ?? ws_connector.supportsHeaders,
        apiVersion =
-           LiveConnectParameters._parseHttpOptions(httpOptions)?.apiVersion ??
+           HttpOptions.parse(httpOptions)?.apiVersion ??
            apiVersion ??
            ApiClient.resolveDefaultApiVersion(),
        _connector = connector ?? ws_connector.connect,
@@ -586,6 +500,7 @@ class LiveService {
       streamFunctionCallArguments:
           config?.streamFunctionCallArguments ??
           nestedGen?.streamFunctionCallArguments,
+      cacheControl: config?.cacheControl ?? nestedGen?.cacheControl,
     );
   }
 
@@ -842,51 +757,22 @@ class LiveService {
       ];
     }
 
-    final userAgent =
-        'google-genai-sdk/$_sdkVersion dart/${_dartVersionProvider()}';
     final effectiveToolsForHeaders =
         resolvedToolsOverride ?? params.tools ?? const <Tool>[];
     final hasMcpTools = effectiveToolsForHeaders.any(
       (tool) => tool.mcpServers != null && tool.mcpServers!.isNotEmpty,
     );
-    final apiClientHeader = hasMcpTools
-        ? '$userAgent mcp_used/unknown'
-        : userAgent;
 
     logger?.call('🔌 Connecting to WebSocket at $websocketUri');
 
     try {
-      final callerHeaders = mergedHttpOptions.headers != null
-          ? Map<String, String>.from(mergedHttpOptions.headers!)
-          : null;
-      if (callerHeaders != null) {
-        ApiClient.collapseHeaderCaseVariants(callerHeaders, 'user-agent');
-        ApiClient.collapseHeaderCaseVariants(
-          callerHeaders,
-          'x-goog-api-client',
-        );
-      }
-      final headers = <String, dynamic>{
-        'Content-Type': 'application/json',
-        if (apiKey.isNotEmpty) 'x-goog-api-key': apiKey,
-        'x-goog-api-client': apiClientHeader,
-        'user-agent': userAgent,
-        ...?callerHeaders,
-      };
-      if (credentials != null) {
-        final bearerToken = await credentials!.resolveToken();
-        if (bearerToken != null &&
-            bearerToken.isNotEmpty &&
-            !headers.containsKey('Authorization')) {
-          headers['Authorization'] = 'Bearer $bearerToken';
-        }
-        final quotaProject = credentials!.quotaProjectId;
-        if (quotaProject != null &&
-            quotaProject.isNotEmpty &&
-            !headers.containsKey('x-goog-user-project')) {
-          headers['x-goog-user-project'] = quotaProject;
-        }
-      }
+      final headers = await ApiClient.buildWebSocketHandshakeHeaders(
+        apiKey: apiKey,
+        httpOptions: mergedHttpOptions,
+        credentials: credentials,
+        dartVersion: _dartVersionProvider(),
+        includeMcpUsage: hasMcpTools,
+      );
       final channel = await _connector(websocketUri, headers);
       final session = LiveSession._(channel, logger: logger);
       final setupCompleter = Completer<void>();

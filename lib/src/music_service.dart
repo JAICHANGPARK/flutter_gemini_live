@@ -226,8 +226,6 @@ class LiveMusicSession {
 
 /// Service for connecting to Gemini Realtime Music generation (Lyria Live).
 class LiveMusicService {
-  static const _sdkVersion = '3.9.0';
-
   /// The Gemini API key used for authentication.
   final String apiKey;
 
@@ -317,42 +315,15 @@ class LiveMusicService {
       );
     }
 
-    final userAgent =
-        'google-genai-sdk/$_sdkVersion dart/${_dartVersionProvider()}';
     logger?.call('🔌 Connecting to LiveMusic WebSocket at $websocketUri');
 
     try {
-      final callerHeaders = httpOptions?.headers != null
-          ? Map<String, String>.from(httpOptions!.headers!)
-          : null;
-      if (callerHeaders != null) {
-        ApiClient.collapseHeaderCaseVariants(callerHeaders, 'user-agent');
-        ApiClient.collapseHeaderCaseVariants(
-          callerHeaders,
-          'x-goog-api-client',
-        );
-      }
-      final headers = <String, dynamic>{
-        'Content-Type': 'application/json',
-        if (apiKey.isNotEmpty) 'x-goog-api-key': apiKey,
-        'x-goog-api-client': userAgent,
-        'user-agent': userAgent,
-        ...?callerHeaders,
-      };
-      if (credentials != null) {
-        final bearerToken = await credentials!.resolveToken();
-        if (bearerToken != null &&
-            bearerToken.isNotEmpty &&
-            !headers.containsKey('Authorization')) {
-          headers['Authorization'] = 'Bearer $bearerToken';
-        }
-        final quotaProject = credentials!.quotaProjectId;
-        if (quotaProject != null &&
-            quotaProject.isNotEmpty &&
-            !headers.containsKey('x-goog-user-project')) {
-          headers['x-goog-user-project'] = quotaProject;
-        }
-      }
+      final headers = await ApiClient.buildWebSocketHandshakeHeaders(
+        apiKey: apiKey,
+        httpOptions: httpOptions,
+        credentials: credentials,
+        dartVersion: _dartVersionProvider(),
+      );
 
       final channel = await _connector(websocketUri, headers);
       final session = LiveMusicSession._(channel, logger: logger);

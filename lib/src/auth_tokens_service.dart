@@ -233,21 +233,6 @@ class AuthTokensService {
     );
   }
 
-  static Map<String, dynamic> superGenerationJson(GenerationConfig config) {
-    return GenerationConfig(
-      temperature: config.temperature,
-      topK: config.topK,
-      topP: config.topP,
-      maxOutputTokens: config.maxOutputTokens,
-      responseModalities: config.responseModalities,
-      mediaResolution: config.mediaResolution,
-      seed: config.seed,
-      speechConfig: config.speechConfig,
-      thinkingConfig: config.thinkingConfig,
-      enableAffectiveDialog: config.enableAffectiveDialog,
-      translationConfig: config.translationConfig,
-      audioTranscriptionConfig: config.audioTranscriptionConfig,
-      streamFunctionCallArguments: config.streamFunctionCallArguments,
-    ).toJson();
-  }
+  static Map<String, dynamic> superGenerationJson(GenerationConfig config) =>
+      config.toBaseGenerationConfig(includeLabels: false).toJson();
 }

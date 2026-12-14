@@ -1543,6 +1543,9 @@ abstract final class LiveInteractionEventTypes {
   /// Client interactive user-action event (`'user_action'`).
   static const String userAction = 'user_action';
 
+  /// Client realtime audio stop event (`'input.audio.stop'`).
+  static const String inputAudioStop = 'input.audio.stop';
+
   /// Returns whether [eventType] is a terminal server lifecycle event.
   ///
   /// Only `'interaction.completed'`, `'interaction.canceled'`, and

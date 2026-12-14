@@ -46,8 +46,7 @@ class VoiceAudioData {
   factory VoiceAudioData.fromJson(Map<String, dynamic> json) =>
       _$VoiceAudioDataFromJson({
         ...json,
-        if (json['data'] is List<int>)
-          'data': base64Encode(json['data'] as List<int>),
+        if (json['data'] != null) 'data': encodeBase64FileInput(json['data']),
         if (!json.containsKey('mime_type') && json.containsKey('mimeType'))
           'mime_type': json['mimeType'],
       });
