@@ -197,8 +197,13 @@ sealed class DecisionAnswer {
   /// Discriminator identifying the answer kind (`'noul'`, `'choice'`, or `'score'`).
   String get type;
 
-  /// Closed-world confidence score in `[0, 1]` equal to the calibrated
-  /// probability of the winning outcome.
+  /// Required. Output only. Closed-world confidence score in `[0, 1]`:
+  ///
+  /// - [NoulAnswer]: `max(noul, 1 - noul)`
+  /// - [ChoiceAnswer]: `p_max` (the probability of `choice`)
+  /// - [ScoreAnswer]: depending on the model, either how tightly predictions
+  ///   cluster around `score`, or `p_max` (the highest probability in
+  ///   `probabilities`).
   double get confidence;
 
   /// Parses a [DecisionAnswer] subclass from a JSON map based on `type`.
@@ -222,7 +227,7 @@ sealed class DecisionAnswer {
 
 /// Calibrated result for a [NoulQuestion].
 final class NoulAnswer extends DecisionAnswer {
-  /// Calibrated probability `P(true)` in `[0.01, 0.99]`.
+  /// Required. Output only. Calibrated probability `P(true)` in `[0, 1]`.
   final double noul;
 
   @override
@@ -404,7 +409,7 @@ class DecisionPromptFeedback {
 
 /// Request payload for evaluating structured decision questions against shared input.
 class CreateDecisionRequest {
-  /// Model identifier used to evaluate the decisions (for example `'decisions-prerelease'`).
+  /// Required. The name of the `Model` used for evaluating the decisions.
   final String model;
 
   /// Shared input prefix evaluated once across all [questions] (`String`,

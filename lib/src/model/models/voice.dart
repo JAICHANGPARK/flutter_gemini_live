@@ -519,8 +519,12 @@ class VoiceConfig {
   final ReplicatedVoiceConfig? replicatedVoiceConfig;
   final PrebuiltVoiceConfig? prebuiltVoiceConfig;
 
-  /// Optional. Direct voice identifier or key (e.g. Google-managed custom voice
-  /// ID `voice_...`, replication key `voicekey_...`, or catalog voice name).
+  /// Optional. The speaker identifier for synthesis.
+  ///
+  /// Supported formats:
+  /// - Speaker name for prebuilt voices (for example, `Orus` or `Kore`).
+  /// - Voice ID for stored voices (for example, `voice_xxx`).
+  /// - Voice replication key (for example, `voicekey_xxx`).
   final String? voice;
 
   /// Optional. Prompted voice parameters for generating natural-language designed voices.

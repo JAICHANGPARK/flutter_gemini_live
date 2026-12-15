@@ -1,3 +1,13 @@
+## 2026.12.15
+
+### Documentation & Upstream Parity (`js-genai` `904d7ab12` & `python-genai` `c9c1a29f2`)
+- **Decisions API Dartdocs (`DecisionAnswer.confidence`, `NoulAnswer.noul`, `CreateDecisionRequest.model`)**:
+  - Updated `NoulAnswer.noul` calibrated probability range documentation to `[0, 1]`.
+  - Updated `DecisionAnswer.confidence` documentation to clarify model-dependent `ScoreAnswer` confidence semantics (clustering around `score` or `p_max`).
+  - Updated `CreateDecisionRequest.model` documentation to a platform-neutral description.
+- **Discovery & Live Model Dartdocs (`Part`, `VoiceConfig`, `ThinkingConfig`, `TranslationConfig`, `GoogleMaps`)**:
+  - Updated Dartdocs for `Part.speechMetadata`, `VoiceConfig.voice` (supported prebuilt name, `voice_xxx`, and `voicekey_xxx` formats), `ThinkingConfig.includeThoughts`, `TranslationConfig` (`echoTargetLanguage`, `targetLanguageCode`), and the deprecation notice on `GoogleMaps.enableWidget`.
+
 ## 2026.12.14
 
 ### Improved & Fixed (Client/Model Deduplication & Live Parity)

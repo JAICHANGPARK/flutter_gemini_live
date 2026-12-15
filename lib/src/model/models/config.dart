@@ -6,7 +6,10 @@ part of '../models.dart';
 /// Thinking controls for models that can emit thought content.
 @JsonSerializable(includeIfNull: false, fieldRename: FieldRename.snake)
 class ThinkingConfig {
-  /// Whether thought summaries are included in model responses.
+  /// Optional. If `true`, the model will include its thoughts in the response.
+  ///
+  /// Thoughts are the intermediate steps the model takes to arrive at the final
+  /// response and are returned only when available.
   final bool? includeThoughts;
 
   /// Maximum token budget reserved for internal reasoning.
@@ -50,7 +53,14 @@ class ThinkingConfig {
 /// Stream translation settings for Live sessions.
 @JsonSerializable(includeIfNull: false, fieldRename: FieldRename.snake)
 class TranslationConfig {
+  /// Optional. If `true`, the model will generate audio when the target
+  /// language is spoken, essentially parroting the input. If `false`, no audio
+  /// is produced for the target language.
   final bool? echoTargetLanguage;
+
+  /// Required. The target language for translation.
+  ///
+  /// Supported values are BCP-47 language codes (e.g. `"en"`, `"es"`, `"fr"`).
   final String? targetLanguageCode;
 
   TranslationConfig({this.echoTargetLanguage, this.targetLanguageCode});

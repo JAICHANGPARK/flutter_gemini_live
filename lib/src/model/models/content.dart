@@ -82,6 +82,10 @@ class Part {
   /// Only meaningful for video parts ([inlineData] or [fileData] with a video
   /// MIME type). Non-video parts ignore this setting.
   final MediaProcessing? mediaProcessing;
+  /// Optional. Turn-level metadata for speech generation, such as speaker and style.
+  ///
+  /// May be set alongside [text] to attach speaker and style information to a
+  /// text part.
   @JsonKey(name: 'speech_metadata')
   final SpeechMetadata? speechMetadata;
 
