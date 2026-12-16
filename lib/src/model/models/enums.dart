@@ -677,6 +677,12 @@ enum MediaProcessing {
   /// This is recommended for most use cases.
   @JsonValue('AGENTIC')
   AGENTIC,
+
+  /// The server picks [STATIC] or [AGENTIC] for each video based on its
+  /// duration. Short videos are processed statically and long videos
+  /// agentically.
+  @JsonValue('AUTO')
+  AUTO,
 }
 
 /// Content layers to extract from a document in [DocumentMetadata].

@@ -1,3 +1,19 @@
+## 2026.12.16
+
+### Added, Changed & Deprecated (Upstream Parity with `js-genai` 3.10.0 `c5e8e3b47` & `python-genai` 3.10.0 `db47352a0`)
+- **Live API Multi-Speaker Speech Config (`LiveService`, `SpeechConfig.multiSpeakerVoiceConfig`)**:
+  - Removed the client-side rejection of `SpeechConfig.multiSpeakerVoiceConfig` in `LiveService`, allowing multi-speaker voice configurations in Live API setup messages.
+- **Auto Video Processing Mode (`MediaProcessing.AUTO`, `VideoContentProcessing.auto`)**:
+  - Added `MediaProcessing.AUTO` (`@JsonValue('AUTO')`) so the server automatically chooses `STATIC` or `AGENTIC` processing based on video duration.
+  - Added `VideoContentProcessing` constants (`staticMode`, `agentic`, `auto`) for Interactions API `VideoContent.processing`.
+- **Interactions Model Catalog (`InteractionModels.lyria4`)**:
+  - Added `InteractionModels.lyria4` (`'lyria-4'`) for next-generation music generation with instrumental audio references and multi-turn editing.
+- **Deprecated & Disabled Live Music WebSocket Connection (`LiveMusicService`, `LiveMusicSession`, `LiveService.music`, `GoogleGenAI.music`)**:
+  - Deprecated `LiveMusicService`, `LiveMusicSession`, `LiveService.music`, and `GoogleGenAI.music` to match upstream deprecation of the Lyria Live (`BidiGenerateMusic`) preview endpoint.
+  - Updated `LiveMusicService.connect()` to throw `UnsupportedError` (`LiveMusicService.unsupportedErrorMessage`) without opening a WebSocket connection, while keeping `LiveMusicSession` and existing class signatures source-compatible.
+- **SDK Client Telemetry Alignment (`3.10.0`)**:
+  - Updated `ApiClient.sdkVersion` from `'3.9.0'` to `'3.10.0'`.
+
 ## 2026.12.15
 
 ### Documentation & Upstream Parity (`js-genai` `904d7ab12` & `python-genai` `c9c1a29f2`)

@@ -134,6 +134,7 @@ const _$MediaProcessingEnumMap = {
   MediaProcessing.MEDIA_PROCESSING_UNSPECIFIED: 'MEDIA_PROCESSING_UNSPECIFIED',
   MediaProcessing.STATIC: 'STATIC',
   MediaProcessing.AGENTIC: 'AGENTIC',
+  MediaProcessing.AUTO: 'AUTO',
 };
 
 Blob _$BlobFromJson(Map<String, dynamic> json) => Blob(

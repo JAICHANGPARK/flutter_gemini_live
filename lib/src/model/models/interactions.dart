@@ -18,6 +18,19 @@ abstract final class VideoContentLayer {
   static const String transcript = 'transcript';
 }
 
+/// Video processing mode string constants for [VideoContent.processing].
+abstract final class VideoContentProcessing {
+  /// Fixed-rate static frame/audio extraction (`'static'`).
+  static const String staticMode = 'static';
+
+  /// Model-driven dynamic video navigation (`'agentic'`).
+  static const String agentic = 'agentic';
+
+  /// Server automatically selects `'static'` or `'agentic'` based on video
+  /// duration (`'auto'`).
+  static const String auto = 'auto';
+}
+
 /// Static video media processing options for the Interactions API.
 class StaticMediaProcessing {
   /// Fixed discriminator (`'static'`).
@@ -1880,7 +1893,7 @@ class VideoContent {
   /// Optional user-defined name for this content block.
   final String? name;
 
-  /// Optional processing options (`'static'`, `'agentic'`, or [StaticMediaProcessing]).
+  /// Optional processing options (`'static'`, `'agentic'`, `'auto'`, or [StaticMediaProcessing]).
   final Object? processing;
 
   /// Optional media sampling resolution.

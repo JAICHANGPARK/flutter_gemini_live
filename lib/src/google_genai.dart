@@ -123,6 +123,8 @@ class GoogleGenAI {
   late final InteractionsService interactions;
 
   /// Provides access to the Realtime Music generation (Lyria Live) service.
+  @Deprecated('Live music generation is no longer supported.')
+  // ignore: deprecated_member_use_from_same_package
   LiveMusicService get music => live.music;
 
   /// An optional logger function to receive WebSocket traffic and connection logs.

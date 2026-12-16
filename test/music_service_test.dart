@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use_from_same_package
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -137,59 +139,49 @@ void main() {
 
   group('LiveMusicService & LiveMusicSession', () {
     late _FakeWebSocketChannel fakeChannel;
+    late bool connectorCalled;
     late LiveMusicService musicService;
 
     setUp(() {
       fakeChannel = _FakeWebSocketChannel();
+      connectorCalled = false;
       musicService = LiveMusicService(
         apiKey: 'test-api-key',
         connector: (uri, headers) async {
-          expect(uri.host, 'generativelanguage.googleapis.com');
-          expect(uri.path, contains('BidiGenerateMusic'));
-          expect(uri.queryParameters['key'], 'test-api-key');
-          expect(headers['x-goog-api-key'], 'test-api-key');
+          connectorCalled = true;
           return fakeChannel;
         },
       );
     });
 
-    test('connect sends setup message and resolves after setupComplete', () async {
-      final receivedMessages = <LiveMusicServerMessage>[];
-      var opened = false;
-
-      final connectFuture = musicService.connect(
-        LiveMusicConnectParameters(
-          model: 'lyria-realtime-exp',
-          callbacks: LiveMusicCallbacks(
-            onOpen: () => opened = true,
-            onMessage: (msg) => receivedMessages.add(msg),
+    test('connect throws UnsupportedError and does not open WebSocket', () async {
+      await expectLater(
+        musicService.connect(
+          LiveMusicConnectParameters(
+            model: 'lyria-realtime-exp',
+            callbacks: LiveMusicCallbacks(),
+          ),
+        ),
+        throwsA(
+          isA<UnsupportedError>().having(
+            (e) => e.message,
+            'message',
+            contains('Live music generation is no longer supported'),
           ),
         ),
       );
+      expect(connectorCalled, isFalse);
+    });
 
-      // Allow async connector to run and send setup message
-      await pumpEventQueue();
-
-      // Verify setup message was sent
-      expect(fakeChannel._sink.sentMessages.length, 1);
-      final setupMsg = jsonDecode(fakeChannel._sink.sentMessages.first);
-      expect(setupMsg['setup']['model'], 'models/lyria-realtime-exp');
-      expect(opened, isTrue);
-
-      // Simulate server sending setupComplete
-      fakeChannel._controller.add(
-        jsonEncode({'setupComplete': {}}),
-      );
-
-      final session = await connectFuture;
-      expect(session.setupComplete, isNotNull);
+    test('LiveMusicSession directly sends prompts, config, playback controls, and closes', () async {
+      final session = LiveMusicSession(fakeChannel);
 
       // Send weighted prompts
       session.setWeightedPrompts([
         WeightedPrompt(text: 'ambient piano', weight: 1.0),
       ]);
-      expect(fakeChannel._sink.sentMessages.length, 2);
-      final promptsMsg = jsonDecode(fakeChannel._sink.sentMessages[1]);
+      expect(fakeChannel._sink.sentMessages.length, 1);
+      final promptsMsg = jsonDecode(fakeChannel._sink.sentMessages[0]);
       expect(
         promptsMsg['clientContent']['weightedPrompts'][0]['text'],
         'ambient piano',
@@ -199,8 +191,8 @@ void main() {
       session.setMusicGenerationConfig(
         LiveMusicGenerationConfig(bpm: 90),
       );
-      expect(fakeChannel._sink.sentMessages.length, 3);
-      final configMsg = jsonDecode(fakeChannel._sink.sentMessages[2]);
+      expect(fakeChannel._sink.sentMessages.length, 2);
+      final configMsg = jsonDecode(fakeChannel._sink.sentMessages[1]);
       expect(configMsg['musicGenerationConfig']['bpm'], 90);
 
       // Playback controls
@@ -210,49 +202,36 @@ void main() {
       session.resetContext();
 
       expect(
-        jsonDecode(fakeChannel._sink.sentMessages[3])['playbackControl'],
+        jsonDecode(fakeChannel._sink.sentMessages[2])['playbackControl'],
         'PLAY',
       );
       expect(
-        jsonDecode(fakeChannel._sink.sentMessages[4])['playbackControl'],
+        jsonDecode(fakeChannel._sink.sentMessages[3])['playbackControl'],
         'PAUSE',
       );
       expect(
-        jsonDecode(fakeChannel._sink.sentMessages[5])['playbackControl'],
+        jsonDecode(fakeChannel._sink.sentMessages[4])['playbackControl'],
         'STOP',
       );
       expect(
-        jsonDecode(fakeChannel._sink.sentMessages[6])['playbackControl'],
+        jsonDecode(fakeChannel._sink.sentMessages[5])['playbackControl'],
         'RESET_CONTEXT',
       );
-
-      // Server sends audio chunk
-      final pcmBytes = Uint8List.fromList([10, 20, 30]);
-      fakeChannel._controller.add(
-        jsonEncode({
-          'serverContent': {
-            'audioChunks': [
-              {
-                'data': base64Encode(pcmBytes),
-                'mimeType': 'audio/pcm',
-              }
-            ]
-          }
-        }),
-      );
-
-      await pumpEventQueue();
-      expect(receivedMessages.length, 2); // setupComplete + serverContent
-      expect(receivedMessages.last.audioBytes, pcmBytes);
 
       await session.close();
       expect(fakeChannel._sink.isClosed, isTrue);
     });
 
-    test('GoogleGenAI exposes live.music', () {
+    test('GoogleGenAI exposes live.music and connect throws UnsupportedError', () async {
       final ai = GoogleGenAI(apiKey: 'key');
       expect(ai.live.music, isNotNull);
       expect(ai.live.music.apiKey, 'key');
+      await expectLater(
+        ai.live.music.connect(
+          LiveMusicConnectParameters(callbacks: LiveMusicCallbacks()),
+        ),
+        throwsUnsupportedError,
+      );
     });
   });
 }

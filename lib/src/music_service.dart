@@ -1,19 +1,10 @@
-// ignore_for_file: avoid_print
+// ignore_for_file: avoid_print, deprecated_member_use_from_same_package
 
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-import './platform/runtime_info_stub.dart'
-    if (dart.library.io) './platform/runtime_info_io.dart'
-    if (dart.library.html) './platform/runtime_info_web.dart'
-    as runtime_info;
-import './platform/web_socket_service_stub.dart'
-    if (dart.library.io) './platform/web_socket_service_io.dart'
-    if (dart.library.html) './platform/web_socket_service_web.dart'
-    as ws_connector;
-import 'client/api_client.dart';
 import 'live_service.dart';
 import 'model/models.dart';
 
@@ -68,13 +59,12 @@ class LiveMusicConnectParameters {
 // ============================================================================
 
 /// Represents an active Realtime Music generation session via WebSocket.
+@Deprecated('Live music generation is no longer supported.')
 class LiveMusicSession {
   final WebSocketChannel _channel;
   final void Function(String message)? _logger;
   final StreamController<LiveMusicServerMessage> _messageController =
       StreamController<LiveMusicServerMessage>.broadcast(sync: true);
-
-  StreamSubscription? _subscription;
 
   /// The setup confirmation message received from the server, if any.
   LiveMusicServerSetupComplete? setupComplete;
@@ -82,28 +72,11 @@ class LiveMusicSession {
   /// Broadcast stream of all [LiveMusicServerMessage] events received on this session.
   Stream<LiveMusicServerMessage> get messages => _messageController.stream;
 
-  LiveMusicSession._(
+  /// Creates a [LiveMusicSession] wrapping [channel].
+  LiveMusicSession(
     this._channel, {
     void Function(String message)? logger,
   }) : _logger = logger;
-
-  void _emitServerMessage(LiveMusicServerMessage message) {
-    if (!_messageController.isClosed) {
-      _messageController.add(message);
-    }
-  }
-
-  void _emitError(Object error, StackTrace stackTrace) {
-    if (!_messageController.isClosed) {
-      _messageController.addError(error, stackTrace);
-    }
-  }
-
-  Future<void> _closeMessageController() async {
-    if (!_messageController.isClosed) {
-      await _messageController.close();
-    }
-  }
 
   /// Receives music server messages as an async stream.
   ///
@@ -214,8 +187,9 @@ class LiveMusicSession {
 
   /// Terminates the music generation WebSocket session.
   Future<void> close() async {
-    await _closeMessageController();
-    await _subscription?.cancel();
+    if (!_messageController.isClosed) {
+      await _messageController.close();
+    }
     await _channel.sink.close();
   }
 }
@@ -225,7 +199,15 @@ class LiveMusicSession {
 // ============================================================================
 
 /// Service for connecting to Gemini Realtime Music generation (Lyria Live).
+@Deprecated('Live music generation is no longer supported.')
 class LiveMusicService {
+  /// Error message thrown when attempting to connect to the discontinued
+  /// Lyria Live Music WebSocket endpoint.
+  static const String unsupportedErrorMessage =
+      'Live music generation is no longer supported. See '
+      'https://aistudio.google.com/docs/deprecations#lyria-preview-models '
+      'for more details.';
+
   /// The Gemini API key used for authentication.
   final String apiKey;
 
@@ -241,9 +223,6 @@ class LiveMusicService {
 
   /// Optional logging sink for debugging WebSocket messages.
   final void Function(String message)? logger;
-  final WebSocketConnector _connector;
-  final Duration _setupTimeout;
-  final String Function() _dartVersionProvider;
 
   /// Creates a Realtime Music service client.
   LiveMusicService({
@@ -255,179 +234,13 @@ class LiveMusicService {
     WebSocketConnector? connector,
     Duration setupTimeout = const Duration(seconds: 10),
     String Function()? dartVersionProvider,
-  }) : apiVersion = httpOptions?.apiVersion ?? apiVersion ?? 'v1alpha',
-       _connector = connector ?? ws_connector.connect,
-       _setupTimeout = setupTimeout,
-       _dartVersionProvider = dartVersionProvider ?? runtime_info.dartVersion;
+  }) : apiVersion = httpOptions?.apiVersion ?? apiVersion ?? 'v1alpha';
 
-  void _handleWebSocketData(
-    dynamic data,
-    LiveMusicCallbacks callbacks, {
-    void Function(LiveMusicServerMessage message)? onMessage,
-  }) {
-    String jsonData;
-    if (data is String) {
-      jsonData = data;
-    } else if (data is List<int>) {
-      jsonData = utf8.decode(data);
-    } else {
-      callbacks.onError?.call(
-        Exception('Received unexpected data type: ${data.runtimeType}'),
-        StackTrace.current,
-      );
-      return;
-    }
-
-    try {
-      final json = jsonDecode(jsonData) as Map<String, dynamic>;
-      logger?.call('LiveMusic <- $jsonData');
-      final message = LiveMusicServerMessage.fromJson(json);
-      final dispatch = onMessage ?? callbacks.onMessage; // coverage:ignore-line
-      dispatch?.call(message);
-    } catch (e, st) {
-      logger?.call('LiveMusic parse error: $e');
-      callbacks.onError?.call(e, st);
-    }
-  }
-
-  /// Establishes a WebSocket connection to the Realtime Music service.
+  /// Live music generation is no longer supported.
+  ///
+  /// Always throws [UnsupportedError] with [unsupportedErrorMessage].
+  @Deprecated('Live music generation is no longer supported.')
   Future<LiveMusicSession> connect(LiveMusicConnectParameters params) async {
-    final wsBaseUrl = LiveService.buildWebSocketBaseUrl(
-      apiKey: apiKey,
-      clientHttpOptions: httpOptions,
-    );
-
-    final Uri websocketUri;
-    if (apiKey.isEmpty && httpOptions?.baseUrl != null) {
-      websocketUri = Uri.parse(wsBaseUrl);
-    } else {
-      final baseUri = Uri.parse(wsBaseUrl);
-      final basePath = baseUri.path.endsWith('/')
-          ? baseUri.path.substring(0, baseUri.path.length - 1)
-          : baseUri.path;
-      websocketUri = baseUri.replace(
-        path:
-            '$basePath/ws/google.ai.generativelanguage.$apiVersion.GenerativeService.BidiGenerateMusic',
-        queryParameters: {
-          ...baseUri.queryParameters,
-          if (apiKey.isNotEmpty) 'key': apiKey,
-        },
-      );
-    }
-
-    logger?.call('🔌 Connecting to LiveMusic WebSocket at $websocketUri');
-
-    try {
-      final headers = await ApiClient.buildWebSocketHandshakeHeaders(
-        apiKey: apiKey,
-        httpOptions: httpOptions,
-        credentials: credentials,
-        dartVersion: _dartVersionProvider(),
-      );
-
-      final channel = await _connector(websocketUri, headers);
-      final session = LiveMusicSession._(channel, logger: logger);
-      final setupCompleter = Completer<void>();
-
-      var sessionResolved = false;
-      final messageQueue = <LiveMusicServerMessage>[];
-
-      session._subscription = channel.stream.listen(
-        (data) {
-          _handleWebSocketData(
-            data,
-            params.callbacks,
-            onMessage: (message) {
-              if (message.setupComplete != null &&
-                  session.setupComplete == null) {
-                session.setupComplete = message.setupComplete;
-                if (!setupCompleter.isCompleted) {
-                  setupCompleter.complete();
-                }
-              }
-              if (sessionResolved) {
-                session._emitServerMessage(message);
-                params.callbacks.onMessage?.call(message);
-              } else {
-                messageQueue.add(message);
-              }
-            },
-          );
-        },
-        onError: (Object error, StackTrace stackTrace) {
-          logger?.call('LiveMusic WebSocket Error: $error');
-          try {
-            session._emitError(error, stackTrace);
-            params.callbacks.onError?.call(error, stackTrace);
-          } finally {
-            if (!setupCompleter.isCompleted) {
-              setupCompleter.completeError(error, stackTrace);
-            }
-          }
-        },
-        onDone: () {
-          logger?.call(
-            'LiveMusic WebSocket closed: code=${channel.closeCode} reason=${channel.closeReason}',
-          );
-          try {
-            unawaited(session._closeMessageController());
-            params.callbacks.onClose?.call(
-              channel.closeCode,
-              channel.closeReason,
-            );
-          } finally {
-            if (!setupCompleter.isCompleted) {
-              final code = channel.closeCode ?? 1006;
-              final reason =
-                  (channel.closeReason != null &&
-                      channel.closeReason!.isNotEmpty)
-                  ? channel.closeReason!
-                  : 'Abnormal closure.';
-              setupCompleter.completeError(
-                StateError(
-                  'Live connection closed before setup completed (code $code): $reason',
-                ),
-              );
-            }
-          }
-        },
-        cancelOnError: false,
-      );
-
-      params.callbacks.onOpen?.call();
-
-      final modelName = LiveService.normalizeModelName(params.model);
-
-      final setupMessage = LiveMusicClientMessage(
-        setup: LiveMusicClientSetup(model: modelName),
-      );
-      session._send(setupMessage);
-
-      try {
-        await setupCompleter.future.timeout(
-          _setupTimeout,
-          onTimeout: () {
-            throw TimeoutException(
-              'Timeout waiting for setupComplete message from Live Music server.',
-            );
-          },
-        );
-      } catch (e) {
-        unawaited(session.close());
-        rethrow;
-      }
-
-      sessionResolved = true;
-      for (final msg in messageQueue) {
-        session._emitServerMessage(msg);
-        params.callbacks.onMessage?.call(msg);
-      }
-      messageQueue.clear();
-
-      return session;
-    } catch (e, st) {
-      params.callbacks.onError?.call(e, st);
-      rethrow;
-    }
+    throw UnsupportedError(unsupportedErrorMessage);
   }
 }

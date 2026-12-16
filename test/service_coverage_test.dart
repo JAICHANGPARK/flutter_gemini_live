@@ -410,9 +410,9 @@ void main() {
         expect(seenHeaders['x-goog-api-key'], 'plain-key');
         expect(
           seenHeaders['x-goog-api-client'],
-          'google-genai-sdk/3.9.0 dart/9.9',
+          'google-genai-sdk/3.10.0 dart/9.9',
         );
-        expect(seenHeaders['user-agent'], 'google-genai-sdk/3.9.0 dart/9.9');
+        expect(seenHeaders['user-agent'], 'google-genai-sdk/3.10.0 dart/9.9');
 
         final sentSetup =
             jsonDecode(channel.sentMessages.single as String)
@@ -1024,7 +1024,7 @@ void main() {
       );
     });
 
-    test('upstream parity: tModel validation, multiSpeakerVoiceConfig rejection, and top-level LiveConnectParameters config fields', () {
+    test('upstream parity: tModel validation, multiSpeakerVoiceConfig preservation, and top-level LiveConnectParameters config fields', () {
       // 1. tModel validation
       expect(
         () => LiveService.normalizeModelName(''),
@@ -1051,17 +1051,35 @@ void main() {
         'models/gemini-2.5-flash',
       );
 
-      // 2. multiSpeakerVoiceConfig rejection in Live API
-      expect(
-        () => LiveService.buildSetupMessage(
-          LiveConnectParameters(
-            model: 'gemini-live-test',
-            speechConfig: SpeechConfig(
-              multiSpeakerVoiceConfig: MultiSpeakerVoiceConfig(),
+      // 2. multiSpeakerVoiceConfig preserved in Live API
+      final multiSpeakerSetup = LiveService.buildSetupMessage(
+        LiveConnectParameters(
+          model: 'gemini-live-test',
+          speechConfig: SpeechConfig(
+            multiSpeakerVoiceConfig: MultiSpeakerVoiceConfig(
+              speakerVoiceConfigs: [
+                SpeakerVoiceConfig(
+                  speaker: 'Alice',
+                  voiceConfig: VoiceConfig.fromVoiceName('leda'),
+                ),
+                SpeakerVoiceConfig(
+                  speaker: 'Bob',
+                  voiceConfig: VoiceConfig.fromVoiceName('kore'),
+                ),
+              ],
             ),
           ),
         ),
-        throwsA(isA<UnsupportedError>()),
+      );
+      expect(
+        multiSpeakerSetup
+            .setup
+            ?.generationConfig
+            ?.speechConfig
+            ?.multiSpeakerVoiceConfig
+            ?.speakerVoiceConfigs
+            ?.length,
+        2,
       );
 
       // 3. Top-level generation config fields & speechConfig String shorthand

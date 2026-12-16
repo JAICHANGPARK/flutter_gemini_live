@@ -155,218 +155,50 @@ void main() {
   });
 
   group('Part 2 - MusicService Full Coverage', () {
-    test('session methods: setWeightedPrompts validation and setMusicGenerationConfig default', () async {
+    test('session methods: setWeightedPrompts validation, setMusicGenerationConfig default, and close', () async {
+      final logs = <String>[];
       final fakeChannel = _FakeChannel();
-      final musicService = core.LiveMusicService(
-        apiKey: 'key',
-        connector: (uri, headers) async => fakeChannel,
-      );
+      final session = core.LiveMusicSession(fakeChannel, logger: logs.add);
 
-      final connectFuture = musicService.connect(
-        core.LiveMusicConnectParameters(
-          model: 'models/lyria-realtime-exp',
-          callbacks: core.LiveMusicCallbacks(),
-        ),
-      );
-
-      await pumpEventQueue();
-      fakeChannel.serverSend(jsonEncode({'setupComplete': {}}));
-      final session = await connectFuture;
-
+      expect(session.messages, isA<Stream<core.LiveMusicServerMessage>>());
+      expect(session.receive(), isA<Stream<core.LiveMusicServerMessage>>());
       expect(() => session.setWeightedPrompts([]), throwsArgumentError);
 
       session.setMusicGenerationConfig();
-      expect(fakeChannel.sent.length, 2); // setup + config
+      expect(fakeChannel.sent.length, 1);
       final decoded = jsonDecode(fakeChannel.sent.last as String);
       expect(decoded['musicGenerationConfig'], isNotNull);
+      expect(logs.any((l) => l.contains('LiveMusic ->')), isTrue);
 
       await session.close();
     });
 
-    test('handles binary, unexpected types, and JSON parse errors in WebSocket stream', () async {
-      final logs = <String>[];
-      final fakeChannel = _FakeChannel();
-
-      final receivedMessages = <core.LiveMusicServerMessage>[];
-      final receivedErrors = <Object>[];
-
+    test('LiveMusicService.connect is disabled and throws UnsupportedError', () async {
+      var connectorInvoked = false;
       final musicService = core.LiveMusicService(
-        apiKey: 'key',
-        logger: logs.add,
-        connector: (uri, headers) async => fakeChannel,
-      );
-
-      final connectFuture = musicService.connect(
-        core.LiveMusicConnectParameters(
-          model: 'models/lyria-realtime-exp',
-          callbacks: core.LiveMusicCallbacks(
-            onMessage: receivedMessages.add,
-            onError: (err, st) => receivedErrors.add(err),
-          ),
-        ),
-      );
-
-      await pumpEventQueue();
-      fakeChannel.serverSend(jsonEncode({'setupComplete': {}}));
-      final session = await connectFuture;
-
-      // 1. Binary payload (List<int>)
-      final binaryPayload = utf8.encode(jsonEncode({
-        'serverContent': {'audioChunks': []},
-      }));
-      fakeChannel.serverSend(binaryPayload);
-
-      // 2. Unexpected type (int)
-      fakeChannel.serverSend(9999);
-
-      // 3. Invalid JSON string
-      fakeChannel.serverSend('invalid json string');
-
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-
-      expect(receivedMessages.length, 2); // setupComplete + serverContent
-      expect(receivedErrors.length, 2); // int error + json parse error
-      expect(logs.any((l) => l.contains('LiveMusic parse error')), isTrue);
-
-      await session.close();
-    });
-
-    test('connect lifecycle: stream error, model prefixing, and connector failure', () async {
-      // 1. Model without models/ prefix
-      final fakeChannel = _FakeChannel();
-      final musicService = core.LiveMusicService(
-        apiKey: 'key',
-        connector: (uri, headers) async => fakeChannel,
-      );
-
-      final connectFuture = musicService.connect(
-        core.LiveMusicConnectParameters(
-          model: 'lyria-realtime-exp',
-          callbacks: core.LiveMusicCallbacks(),
-        ),
-      );
-      await pumpEventQueue();
-      fakeChannel.serverSend(jsonEncode({'setupComplete': {}}));
-      final session = await connectFuture;
-
-      final sentSetup = jsonDecode(fakeChannel.sent.first as String);
-      expect(sentSetup['setup']['model'], 'models/lyria-realtime-exp');
-      await session.close();
-
-      // 2. Stream error during connection before setup
-      final errorChannel = _FakeChannel();
-      Object? caughtStreamError;
-      final errorService = core.LiveMusicService(
-        apiKey: 'key',
-        connector: (uri, headers) async => errorChannel,
-      );
-      final connFut = errorService.connect(
-        core.LiveMusicConnectParameters(
-          model: 'models/lyria-realtime-exp',
-          callbacks: core.LiveMusicCallbacks(
-            onError: (err, st) => caughtStreamError = err,
-          ),
-        ),
-      );
-      final expectError = expectLater(connFut, throwsA(isA<Exception>()));
-      await pumpEventQueue();
-      errorChannel.incoming.addError(Exception('socket failure'));
-      await expectError;
-      expect(caughtStreamError, isNotNull);
-
-      // 3. Channel done before setup completes
-      final doneChannel = _FakeChannel();
-      final doneService = core.LiveMusicService(
-        apiKey: 'key',
-        connector: (uri, headers) async => doneChannel,
-      );
-      final doneFut = doneService.connect(
-        core.LiveMusicConnectParameters(
-          model: 'models/lyria-realtime-exp',
-          callbacks: core.LiveMusicCallbacks(),
-        ),
-      );
-      final expectDone = expectLater(doneFut, throwsStateError);
-      await pumpEventQueue();
-      await doneChannel.incoming.close();
-      await expectDone;
-
-      // 4. Connection established, then message dispatch, stream error, and stream done
-      final liveChannel = _FakeChannel();
-      Object? postConnectError;
-      core.LiveMusicServerMessage? handledMessage;
-      final liveService = core.LiveMusicService(
-        apiKey: 'key',
-        logger: (msg) {},
-        connector: (uri, headers) async => liveChannel,
-      );
-      final liveFut = liveService.connect(
-        core.LiveMusicConnectParameters(
-          model: 'models/lyria-realtime-exp',
-          callbacks: core.LiveMusicCallbacks(
-            onMessage: (msg) => handledMessage = msg,
-            onError: (err, st) => postConnectError = err,
-            onClose: (code, reason) {},
-          ),
-        ),
-      );
-      await pumpEventQueue();
-      liveChannel.serverSend(jsonEncode({'setupComplete': {}}));
-      final liveSession = await liveFut;
-
-      // server message dispatch
-      liveChannel.serverSend(jsonEncode({'serverContent': {}}));
-      await pumpEventQueue();
-      expect(handledMessage, isNotNull);
-
-      // trigger error after connection
-      liveChannel.incoming.addError(Exception('live stream err'));
-      await pumpEventQueue();
-      expect(postConnectError, isNotNull);
-
-      // trigger done after connection
-      await liveChannel.incoming.close();
-      await pumpEventQueue();
-      await liveSession.close();
-
-      // 5. Setup timeout
-      final timeoutChannel = _FakeChannel();
-      final timeoutService = core.LiveMusicService(
-        apiKey: 'key',
-        setupTimeout: const Duration(milliseconds: 5),
-        connector: (uri, headers) async => timeoutChannel,
-      );
-      final timeoutFut = timeoutService.connect(
-        core.LiveMusicConnectParameters(
-          model: 'models/lyria-realtime-exp',
-          callbacks: core.LiveMusicCallbacks(),
-        ),
-      );
-      await expectLater(
-        timeoutFut,
-        throwsA(predicate((e) => e.toString().contains('Timeout waiting for setupComplete'))),
-      );
-
-      // 6. Connector throwing an exception
-      final failingService = core.LiveMusicService(
         apiKey: 'key',
         connector: (uri, headers) async {
-          throw StateError('Cannot resolve host');
+          connectorInvoked = true;
+          return _FakeChannel();
         },
       );
-      Object? rethrowError;
+
       await expectLater(
-        () => failingService.connect(
+        musicService.connect(
           core.LiveMusicConnectParameters(
             model: 'models/lyria-realtime-exp',
-            callbacks: core.LiveMusicCallbacks(
-              onError: (err, st) => rethrowError = err,
-            ),
+            callbacks: core.LiveMusicCallbacks(),
           ),
         ),
-        throwsStateError,
+        throwsA(
+          isA<UnsupportedError>().having(
+            (e) => e.message,
+            'message',
+            core.LiveMusicService.unsupportedErrorMessage,
+          ),
+        ),
       );
-      expect(rethrowError, isNotNull);
+      expect(connectorInvoked, isFalse);
     });
   });
 

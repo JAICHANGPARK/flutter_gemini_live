@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use_from_same_package
+
 import 'dart:async';
 import 'dart:async' as dart_async;
 import 'dart:convert';
@@ -926,7 +928,7 @@ void main() {
           ['x-goog-api-client'],
         );
         expect(mixedHeaders['user-agent'], contains('first/1 second/2'));
-        expect(mixedHeaders['user-agent'], contains('google-genai-sdk/3.9.0'));
+        expect(mixedHeaders['user-agent'], contains('google-genai-sdk/3.10.0'));
         expect(
           'first/1'.allMatches(mixedHeaders['user-agent']!).length,
           1,
@@ -2414,9 +2416,8 @@ void main() {
 
         interactionClient.close();
 
-        // 2. LiveMusicService forwards httpOptions & credentials
-        Uri? musicUri;
-        Map<String, dynamic>? musicHeaders;
+        // 2. LiveMusicService retains httpOptions & credentials, and connect() is disabled
+        var musicConnectorCalled = false;
         final musicSvc = LiveMusicService(
           apiKey: '',
           httpOptions: const HttpOptions(
@@ -2429,24 +2430,25 @@ void main() {
             quotaProjectId: 'quota-proj',
           ),
           connector: (uri, headers) async {
-            musicUri = uri;
-            musicHeaders = headers;
-            final ch = FakeWebSocketChannel();
-            Future<void>(() {
-              ch.emit(jsonEncode({'setupComplete': <String, dynamic>{}}));
-            });
-            return ch;
+            musicConnectorCalled = true;
+            return FakeWebSocketChannel();
           },
         );
-        final musicSession = await musicSvc.connect(
-          LiveMusicConnectParameters(callbacks: LiveMusicCallbacks()),
+        expect(musicSvc.httpOptions?.baseUrl, 'https://music-proxy.example.com/v1');
+        expect(musicSvc.credentials?.quotaProjectId, 'quota-proj');
+        await expectLater(
+          musicSvc.connect(
+            LiveMusicConnectParameters(callbacks: LiveMusicCallbacks()),
+          ),
+          throwsA(
+            isA<UnsupportedError>().having(
+              (e) => e.message,
+              'message',
+              LiveMusicService.unsupportedErrorMessage,
+            ),
+          ),
         );
-        expect(musicUri.toString(), 'https://music-proxy.example.com/v1');
-        expect(musicHeaders?['Authorization'], 'Bearer music-bearer');
-        expect(musicHeaders?['x-goog-user-project'], 'quota-proj');
-        expect(musicHeaders?['x-music-custom'], 'yes');
-        expect(musicHeaders?.containsKey('x-goog-api-key'), isFalse);
-        await musicSession.close();
+        expect(musicConnectorCalled, isFalse);
 
         // 3. streamFunctionCallArguments propagation across LiveConnectConfig & AuthTokensService
         final liveConfig = LiveConnectConfig(
@@ -2728,7 +2730,7 @@ void main() {
         final reqHeaders = await telemetryClient.buildRequestHeaders(
           const <String, String>{},
         );
-        expect(reqHeaders['x-goog-api-client'], contains('google-genai-sdk/3.9.0'));
+        expect(reqHeaders['x-goog-api-client'], contains('google-genai-sdk/3.10.0'));
         telemetryClient.close();
       },
     );
@@ -2736,7 +2738,7 @@ void main() {
     test(
       'Refactor parity: unified ApiClient.sdkVersion, parseSystemInstruction, encodeBase64FileInput, cacheControl, and inputAudioStop',
       () {
-        expect(ApiClient.sdkVersion, '3.9.0');
+        expect(ApiClient.sdkVersion, '3.10.0');
         expect(LiveInteractionEventTypes.inputAudioStop, 'input.audio.stop');
 
         final sys = LiveConnectConfig.parseSystemInstruction(['part1', 'part2']);
@@ -2767,6 +2769,102 @@ void main() {
           setup.setup?.generationConfig?.cacheControl?.mode,
           RequestCacheControlMode.OFF,
         );
+      },
+    );
+
+    test(
+      'Upstream 2026-12-16 (v3.10.0+) parity: MediaProcessing.AUTO, VideoContentProcessing.auto, InteractionModels.lyria4, multiSpeakerVoiceConfig in Live API, disabled LiveMusicService.connect, and 3.10.0 telemetry',
+      () async {
+        // 1. MediaProcessing.AUTO round-trips on Part and FunctionResponsePart
+        final part = Part(
+          fileData: FileData(
+            fileUri: 'gs://bucket/video.mp4',
+            mimeType: 'video/mp4',
+          ),
+          mediaProcessing: MediaProcessing.AUTO,
+        );
+        final partJson =
+            jsonDecode(jsonEncode(part.toJson())) as Map<String, dynamic>;
+        expect(partJson['mediaProcessing'], 'AUTO');
+        expect(Part.fromJson(partJson).mediaProcessing, MediaProcessing.AUTO);
+
+        final fnPart = FunctionResponsePart(
+          fileData: FunctionResponseFileData(
+            fileUri: 'gs://bucket/video.mp4',
+            mimeType: 'video/mp4',
+          ),
+          mediaProcessing: MediaProcessing.AUTO,
+        );
+        final fnPartJson = fnPart.toJson();
+        expect(fnPartJson['media_processing'], 'AUTO');
+        expect(
+          FunctionResponsePart.fromJson(fnPartJson).mediaProcessing,
+          MediaProcessing.AUTO,
+        );
+
+        // 2. VideoContentProcessing.auto round-trip
+        final videoContent = VideoContent(
+          uri: 'https://example.com/v.mp4',
+          processing: VideoContentProcessing.auto,
+        );
+        final videoJson = videoContent.toJson();
+        expect(videoJson['processing'], 'auto');
+        expect(VideoContent.fromJson(videoJson).processing, 'auto');
+
+        // 3. InteractionModels.lyria4
+        expect(InteractionModels.lyria4, 'lyria-4');
+
+        // 4. multiSpeakerVoiceConfig is preserved in Live API setup
+        final setup = LiveService.buildSetupMessage(
+          LiveConnectParameters(
+            model: LiveModels.gemini38Live,
+            speechConfig: SpeechConfig(
+              multiSpeakerVoiceConfig: MultiSpeakerVoiceConfig(
+                speakerVoiceConfigs: [
+                  SpeakerVoiceConfig(
+                    speaker: 'Alice',
+                    voiceConfig: VoiceConfig.fromVoiceName('leda'),
+                  ),
+                  SpeakerVoiceConfig(
+                    speaker: 'Bob',
+                    voiceConfig: VoiceConfig.fromVoiceName('kore'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        final speechJson =
+            setup.setup?.generationConfig?.speechConfig?.toJson();
+        expect(
+          speechJson?['multi_speaker_voice_config'],
+          isA<Map<String, dynamic>>(),
+        );
+        expect(
+          (speechJson?['multi_speaker_voice_config']
+                  as Map<String, dynamic>)['speaker_voice_configs']
+              ?.length,
+          2,
+        );
+
+        // 5. GoogleGenAI.live.music.connect throws UnsupportedError
+        final ai = GoogleGenAI(apiKey: 'k');
+        await expectLater(
+          ai.live.music.connect(
+            LiveMusicConnectParameters(callbacks: LiveMusicCallbacks()),
+          ),
+          throwsA(
+            isA<UnsupportedError>().having(
+              (e) => e.message,
+              'message',
+              contains('Live music generation is no longer supported'),
+            ),
+          ),
+        );
+        ai.close();
+
+        // 6. SDK telemetry version is 3.10.0
+        expect(ApiClient.sdkVersion, '3.10.0');
       },
     );
   });

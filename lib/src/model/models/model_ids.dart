@@ -150,8 +150,12 @@ abstract final class InteractionModels {
   static const String geminiRoboticsEr16Preview =
       'gemini-robotics-er-1.6-preview';
 
-  /// Lyria 3.5 full-length music generation model (`lyria-3.5`).
+  /// Previous-generation Lyria 3.5 full-length music generation model (`lyria-3.5`).
   static const String lyria35 = 'lyria-3.5';
+
+  /// Next-generation Lyria 4 music generation model for full-length songs with
+  /// instrumental audio references and multi-turn editing (`lyria-4`).
+  static const String lyria4 = 'lyria-4';
 
   /// Lyria 3 Clip preview music generation model (`lyria-3-clip-preview`).
   static const String lyria3ClipPreview = 'lyria-3-clip-preview';

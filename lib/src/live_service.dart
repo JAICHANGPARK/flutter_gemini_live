@@ -352,6 +352,8 @@ class LiveService {
   final void Function(String message)? logger;
 
   /// Service for generating realtime music streams (Lyria Live).
+  @Deprecated('Live music generation is no longer supported.')
+  // ignore: deprecated_member_use_from_same_package
   late final LiveMusicService music;
 
   /// Creates a [LiveService] client configured with [apiKey], [apiVersion],
@@ -375,6 +377,7 @@ class LiveService {
        _connector = connector ?? ws_connector.connect,
        _setupTimeout = setupTimeout,
        _dartVersionProvider = dartVersionProvider ?? dartVersion {
+    // ignore: deprecated_member_use_from_same_package
     music = LiveMusicService(
       apiKey: apiKey,
       apiVersion: this.httpOptions?.apiVersion ?? 'v1alpha',
@@ -455,11 +458,6 @@ class LiveService {
         nestedGen?.translationConfig;
     final effectiveSpeechConfig =
         params.speechConfig ?? config?.speechConfig ?? nestedGen?.speechConfig;
-    if (effectiveSpeechConfig?.multiSpeakerVoiceConfig != null) {
-      throw UnsupportedError(
-        'multiSpeakerVoiceConfig is not supported in the live API.',
-      );
-    }
 
     final responseModalities =
         params.responseModalities ??
