@@ -22,7 +22,7 @@ import '../platform/runtime_info_stub.dart'
 class ApiClient {
   /// Upstream `@google/genai` / `google-genai` SDK version reported in
   /// `User-Agent` and `x-goog-api-client` telemetry headers.
-  static const String sdkVersion = '3.10.0';
+  static const String sdkVersion = '3.11.1';
 
   static final RegExp _charsetPattern = RegExp(
     r';\s*charset\s*=\s*"?([^\s;"]+)"?',

@@ -928,7 +928,7 @@ void main() {
           ['x-goog-api-client'],
         );
         expect(mixedHeaders['user-agent'], contains('first/1 second/2'));
-        expect(mixedHeaders['user-agent'], contains('google-genai-sdk/3.10.0'));
+        expect(mixedHeaders['user-agent'], contains('google-genai-sdk/3.11.1'));
         expect(
           'first/1'.allMatches(mixedHeaders['user-agent']!).length,
           1,
@@ -2730,7 +2730,7 @@ void main() {
         final reqHeaders = await telemetryClient.buildRequestHeaders(
           const <String, String>{},
         );
-        expect(reqHeaders['x-goog-api-client'], contains('google-genai-sdk/3.10.0'));
+        expect(reqHeaders['x-goog-api-client'], contains('google-genai-sdk/3.11.1'));
         telemetryClient.close();
       },
     );
@@ -2738,7 +2738,7 @@ void main() {
     test(
       'Refactor parity: unified ApiClient.sdkVersion, parseSystemInstruction, encodeBase64FileInput, cacheControl, and inputAudioStop',
       () {
-        expect(ApiClient.sdkVersion, '3.10.0');
+        expect(ApiClient.sdkVersion, '3.11.1');
         expect(LiveInteractionEventTypes.inputAudioStop, 'input.audio.stop');
 
         final sys = LiveConnectConfig.parseSystemInstruction(['part1', 'part2']);
@@ -2863,8 +2863,234 @@ void main() {
         );
         ai.close();
 
-        // 6. SDK telemetry version is 3.10.0
-        expect(ApiClient.sdkVersion, '3.10.0');
+        // 6. SDK telemetry version is 3.11.1
+        expect(ApiClient.sdkVersion, '3.11.1');
+      },
+    );
+
+    test(
+      'Upstream 2026-12-17 (v3.11.1+) parity: Live Interactions audio/video/transcript/standby/input_mode surface, gemini-transcribe-1, and 3.11.1 telemetry',
+      () async {
+        // 1. InteractionModels.geminiTranscribe1
+        expect(InteractionModels.geminiTranscribe1, 'gemini-transcribe-1');
+
+        // 2. AudioConfig + StandbyConfig + ProactivityConfig + CreateInteractionEvent
+        const standbyConfig = StandbyConfig(idleTimeoutSeconds: 15);
+        const audioConfig = AudioConfig(
+          endOfSpeechSensitivity: SpeechDetectionSensitivity.low,
+          inputStream: AudioStream(mimeType: 'audio/pcm'),
+          prefixPaddingMs: 100,
+          silenceDurationMs: 300,
+          standbyConfig: standbyConfig,
+          startOfSpeechSensitivity: SpeechDetectionSensitivity.high,
+          vadMode: VadMode.manual,
+        );
+        final proactivityConfig = ProactivityConfig(
+          proactiveAudio: true,
+          proactiveVideo: false,
+        );
+        final createEvent = CreateInteractionEvent(
+          model: LiveModels.gemini38Live,
+          input: 'Seed history',
+          inputMode: InputMode.silent,
+          generationConfig: {
+            'audio_config': audioConfig.toJson(),
+            'proactivity_config': proactivityConfig.toJson(),
+            'thinking_level': 'low',
+          },
+        );
+        expect(createEvent.toJson(), {
+          'event_type': 'interaction.create',
+          'model': 'gemini-3.8-live',
+          'input': 'Seed history',
+          'input_mode': 'silent',
+          'generation_config': {
+            'audio_config': {
+              'end_of_speech_sensitivity': 'low',
+              'input_stream': {'mime_type': 'audio/pcm'},
+              'prefix_padding_ms': 100,
+              'silence_duration_ms': 300,
+              'standby_config': {'idle_timeout_seconds': 15},
+              'start_of_speech_sensitivity': 'high',
+              'vad_mode': 'manual',
+            },
+            'proactivity_config': {
+              'proactive_audio': true,
+              'proactive_video': false,
+            },
+            'thinking_level': 'low',
+          },
+        });
+
+        // 3. InteractionConfigUpdate preserves empty tools list to clear tools
+        const clearTools = InteractionConfigUpdate(tools: []);
+        final clearJson = clearTools.toJson();
+        expect(clearJson.containsKey('tools'), isTrue);
+        expect(clearJson['tools'], isEmpty);
+        const keepTools = InteractionConfigUpdate(systemInstruction: 'Updated');
+        expect(keepTools.toJson().containsKey('tools'), isFalse);
+
+        // 4. InteractionWebSocketConnection.send accepts all new client event models
+        final fakeChannel = FakeWebSocketChannel();
+        final conn = InteractionWebSocketConnection.forTesting(
+          'interaction-live-1',
+          fakeChannel,
+        );
+        await conn.send(createEvent);
+        await conn.send(clearTools);
+        await conn.send(const AudioActivityStart());
+        await conn.send(AudioStreamAppend.fromBytes([1, 2, 3]));
+        await conn.send(const AudioStreamStop());
+        await conn.send(const AudioActivityEnd());
+        await conn.send(
+          VideoStreamAppend.fromBytes(
+            bytes: [4, 5],
+            mimeType: 'image/jpeg',
+            streamId: 'camera',
+          ),
+        );
+        await conn.send(
+          const InputEvent(
+            content: [
+              {'type': 'text', 'text': 'Hello'},
+            ],
+            mode: InputDeliveryMode.queue,
+          ),
+        );
+        await conn.send(
+          const FunctionResultEvent(
+            callId: 'call-1',
+            name: 'lookup_weather',
+            isError: false,
+            result: {'temp': 22},
+          ),
+        );
+
+        final sentEvents = fakeChannel.sentMessages
+            .map((raw) => jsonDecode(raw as String) as Map<String, dynamic>)
+            .toList();
+        expect(sentEvents.map((e) => e['event_type']).toList(), [
+          LiveInteractionEventTypes.interactionCreate,
+          LiveInteractionEventTypes.interactionUpdate,
+          LiveInteractionEventTypes.inputAudioActivityStart,
+          LiveInteractionEventTypes.inputAudioAppend,
+          LiveInteractionEventTypes.inputAudioStop,
+          LiveInteractionEventTypes.inputAudioActivityEnd,
+          LiveInteractionEventTypes.inputVideoAppend,
+          LiveInteractionEventTypes.input,
+          LiveInteractionEventTypes.functionResult,
+        ]);
+        expect(
+          AudioStreamAppend.fromJson(sentEvents[3]).bytes,
+          Uint8List.fromList([1, 2, 3]),
+        );
+        expect(
+          VideoStreamAppend.fromJson(sentEvents[6]).bytes,
+          Uint8List.fromList([4, 5]),
+        );
+        expect(sentEvents[7]['mode'], 'queue');
+
+        // 5. Server event models, AudioTiming, and LiveInteractionUsage round-trips
+        final fnCall = FunctionInvocation.fromJson({
+          'event_type': 'function_call',
+          'call_id': 'call-1',
+          'name': 'lookup_weather',
+          'arguments': {'city': 'Seoul'},
+        });
+        expect(fnCall.toJson()['call_id'], 'call-1');
+
+        final mediaActive = MediaActiveEvent.fromJson({
+          'event_type': LiveInteractionEventTypes.mediaActive,
+          'reason': MediaActiveReason.speechDetected,
+        });
+        expect(mediaActive.toJson()['reason'], 'speech_detected');
+
+        final mediaStandby = MediaStandbyEvent.fromJson({
+          'event_type': LiveInteractionEventTypes.mediaStandby,
+          'reason': MediaStandbyReason.idleTimeout,
+        });
+        expect(mediaStandby.toJson()['reason'], 'idle_timeout');
+
+        final outStart = OutputAudioStreamStart.fromJson({
+          'event_type': LiveInteractionEventTypes.outputAudioStart,
+          'mime_type': 'audio/pcm;rate=24000',
+          'stream_id': 'out_0',
+        });
+        expect(outStart.streamId, 'out_0');
+
+        final outAppend = OutputAudioStreamAppend.fromJson({
+          'event_type': LiveInteractionEventTypes.outputAudioAppend,
+          'data': [7, 8, 9],
+          'stream_id': 'out_0',
+        });
+        expect(outAppend.bytes, Uint8List.fromList([7, 8, 9]));
+
+        final outStop = OutputAudioStreamStop.fromJson({
+          'event_type': LiveInteractionEventTypes.outputAudioStop,
+          'stream_id': 'out_0',
+        });
+        expect(outStop.streamId, 'out_0');
+
+        const outInterrupted = OutputInterruptedEvent();
+        expect(
+          outInterrupted.toJson()['event_type'],
+          LiveInteractionEventTypes.outputInterrupted,
+        );
+
+        const ReconnectionRequiredEvent reconnect =
+            ReconnectionRequiredEvent();
+        expect(
+          reconnect.eventType,
+          LiveInteractionEventTypes.interactionRequiresReconnection,
+        );
+
+        final trStart = TranscriptEventStart.fromJson({
+          'event_type': LiveInteractionEventTypes.outputTranscriptStart,
+          'source': TranscriptSource.model,
+          'stream_id': 'out_0',
+          'transcript_id': 'tr_0',
+        });
+        expect(trStart.source, 'model');
+
+        const trClearDelta = TranscriptEventDelta(
+          text: '',
+          transcriptId: 'tr_0',
+          transcriptionType: TranscriptionType.interim,
+        );
+        expect(trClearDelta.toJson()['text'], '');
+        expect(trClearDelta.toJson()['transcription_type'], 'interim');
+
+        final trStop = TranscriptEventStop.fromJson({
+          'event_type': LiveInteractionEventTypes.outputTranscriptStop,
+          'transcript_id': 'tr_0',
+        });
+        expect(trStop.transcriptId, 'tr_0');
+
+        final timing = AudioTiming.fromJson({
+          'type': 'audio_timing',
+          'start_index': 0,
+          'end_index': 12,
+          'start_offset': '0.5s',
+          'end_offset': '2.1s',
+          'step_index': 1,
+        });
+        expect(timing.toJson()['step_index'], 1);
+
+        final usage = LiveInteractionUsage.fromJson({
+          'total_audio_seconds': 42,
+          'total_audio_video_seconds': 8,
+          'total_standby_seconds': 15,
+          'total_tokens': 1200,
+        });
+        expect(usage.totalAudioSeconds, 42);
+        expect(usage.totalAudioVideoSeconds, 8);
+        expect(usage.totalStandbySeconds, 15);
+        expect(usage.toJson()['total_standby_seconds'], 15);
+
+        await conn.detach();
+
+        // 6. SDK telemetry version is 3.11.1
+        expect(ApiClient.sdkVersion, '3.11.1');
       },
     );
   });

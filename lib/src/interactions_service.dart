@@ -361,6 +361,14 @@ class InteractionWebSocketConnection {
     if (event is WorldSetupEvent) return event.toJson();
     if (event is UserActionInput) return event.toJson();
     if (event is SystemInputStep) return event.toJson();
+    if (event is AudioActivityStart) return event.toJson();
+    if (event is AudioActivityEnd) return event.toJson();
+    if (event is AudioStreamAppend) return event.toJson();
+    if (event is AudioStreamStop) return event.toJson();
+    if (event is VideoStreamAppend) return event.toJson();
+    if (event is InputEvent) return event.toJson();
+    if (event is InteractionConfigUpdate) return event.toJson();
+    if (event is FunctionResultEvent) return event.toJson();
     throw ArgumentError.value(
       event,
       'input',

@@ -915,6 +915,16 @@ class CreateInteractionEvent {
   /// Fixed wire event discriminator (`'interaction.create'`).
   final String eventType;
 
+  /// Optional configuration parameters for model interactions.
+  final Map<String, dynamic>? generationConfig;
+
+  /// Optional initial input for the interaction (`String`, content block, or
+  /// list of content blocks).
+  final Object? input;
+
+  /// Optional initial turn delivery mode (`'immediate'` or `'silent'`).
+  final String? inputMode;
+
   /// Optional model identifier for the live interaction.
   final String? model;
 
@@ -933,6 +943,9 @@ class CreateInteractionEvent {
   /// Creates a [CreateInteractionEvent].
   const CreateInteractionEvent({
     this.eventType = 'interaction.create',
+    this.generationConfig,
+    this.input,
+    this.inputMode,
     this.model,
     this.previousInteractionId,
     this.store,
@@ -942,11 +955,17 @@ class CreateInteractionEvent {
 
   /// Creates a [CreateInteractionEvent] from a JSON map.
   factory CreateInteractionEvent.fromJson(Map<String, dynamic> json) {
+    final rawGenConfig = json['generation_config'] ?? json['generationConfig'];
     final rawTools = json['tools'];
     return CreateInteractionEvent(
       eventType:
           (json['event_type'] ?? json['eventType']) as String? ??
           'interaction.create',
+      generationConfig: rawGenConfig is Map
+          ? Map<String, dynamic>.from(rawGenConfig)
+          : null,
+      input: json['input'],
+      inputMode: (json['input_mode'] ?? json['inputMode']) as String?,
       model: json['model'] as String?,
       previousInteractionId:
           (json['previous_interaction_id'] ?? json['previousInteractionId'])
@@ -966,6 +985,9 @@ class CreateInteractionEvent {
   /// Serializes this [CreateInteractionEvent] to a JSON map.
   Map<String, dynamic> toJson() => <String, dynamic>{
     'event_type': eventType,
+    if (generationConfig != null) 'generation_config': generationConfig,
+    if (input != null) 'input': _normalizeInteractionWireObject(input),
+    if (inputMode != null) 'input_mode': inputMode,
     if (model != null) 'model': model,
     if (previousInteractionId != null)
       'previous_interaction_id': previousInteractionId,
@@ -1558,6 +1580,61 @@ abstract final class LiveInteractionEventTypes {
 
   /// Client realtime audio stop event (`'input.audio.stop'`).
   static const String inputAudioStop = 'input.audio.stop';
+
+  /// Client atomic input event (`'input'`).
+  static const String input = 'input';
+
+  /// Client realtime audio chunk event (`'input.audio.append'`).
+  static const String inputAudioAppend = 'input.audio.append';
+
+  /// Client manual-VAD speech start event (`'input.audio.activity_start'`).
+  static const String inputAudioActivityStart = 'input.audio.activity_start';
+
+  /// Client manual-VAD speech end event (`'input.audio.activity_end'`).
+  static const String inputAudioActivityEnd = 'input.audio.activity_end';
+
+  /// Client realtime video frame event (`'input.video.append'`).
+  static const String inputVideoAppend = 'input.video.append';
+
+  /// Client live configuration update event (`'interaction.update'`).
+  static const String interactionUpdate = 'interaction.update';
+
+  /// Client function call result event (`'function_result'`).
+  static const String functionResult = 'function_result';
+
+  /// Server function call invocation event (`'function_call'`).
+  static const String functionCall = 'function_call';
+
+  /// Server live status & cumulative usage update event
+  /// (`'interaction.status_update'`).
+  static const String interactionStatusUpdate = 'interaction.status_update';
+
+  /// Server media active event (`'media.active'`).
+  static const String mediaActive = 'media.active';
+
+  /// Server media standby event (`'media.standby'`).
+  static const String mediaStandby = 'media.standby';
+
+  /// Server output audio stream start event (`'output.audio.start'`).
+  static const String outputAudioStart = 'output.audio.start';
+
+  /// Server output audio chunk event (`'output.audio.append'`).
+  static const String outputAudioAppend = 'output.audio.append';
+
+  /// Server output audio stream stop event (`'output.audio.stop'`).
+  static const String outputAudioStop = 'output.audio.stop';
+
+  /// Server output interrupted event (`'output.interrupted'`).
+  static const String outputInterrupted = 'output.interrupted';
+
+  /// Server live speech transcript start event (`'output.transcript.start'`).
+  static const String outputTranscriptStart = 'output.transcript.start';
+
+  /// Server live speech transcript delta event (`'output.transcript.delta'`).
+  static const String outputTranscriptDelta = 'output.transcript.delta';
+
+  /// Server live speech transcript stop event (`'output.transcript.stop'`).
+  static const String outputTranscriptStop = 'output.transcript.stop';
 
   /// Returns whether [eventType] is a terminal server lifecycle event.
   ///

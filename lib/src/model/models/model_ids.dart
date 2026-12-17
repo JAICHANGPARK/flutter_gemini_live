@@ -137,6 +137,9 @@ abstract final class InteractionModels {
   /// Gemini 3.5 Transcribe speech-to-text model (`gemini-3.5-transcribe`).
   static const String gemini35Transcribe = 'gemini-3.5-transcribe';
 
+  /// Gemini Transcribe 1 speech-to-text model (`gemini-transcribe-1`).
+  static const String geminiTranscribe1 = 'gemini-transcribe-1';
+
   /// Gemini Nano Banana 2.1 image generation model (`gemini-nano-banana-2.1`).
   static const String geminiNanoBanana21 = 'gemini-nano-banana-2.1';
 

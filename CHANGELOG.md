@@ -1,3 +1,16 @@
+## 2026.12.17
+
+### Added & Updated (Upstream Parity with `js-genai` 3.11.1 `0013d25f5` & `python-genai` 3.11.1 `a2c9ff288`)
+- **Live Interactions Public Audio, Video, Transcript, Standby, & `input_mode` Surface (`lib/src/model/models/live_interactions.dart`, `CreateInteractionEvent`, `InteractionWebSocketConnection`)**:
+  - Added audio/standby/timing/usage models: `AudioConfig`, `AudioStream`, `StandbyConfig`, `AudioTiming`, `LiveInteractionUsage` (`totalAudioSeconds`, `totalAudioVideoSeconds`, `totalStandbySeconds`), plus wire constants `InputMode`, `InputDeliveryMode`, `VadMode`, `SpeechDetectionSensitivity`, `MediaActiveReason`, `MediaStandbyReason`, `TranscriptSource`, and `TranscriptionType`.
+  - Added typed Live Interactions client events (`AudioActivityStart`, `AudioActivityEnd`, `AudioStreamAppend`, `AudioStreamStop`, `VideoStreamAppend`, `InputEvent`, `InteractionConfigUpdate`, `FunctionResultEvent`) and wired all of them into `InteractionWebSocketConnection.send()`.
+  - Added typed Live Interactions server events (`FunctionInvocation`, `MediaActiveEvent`, `MediaStandbyEvent`, `OutputAudioStreamStart`, `OutputAudioStreamAppend`, `OutputAudioStreamStop`, `OutputInterruptedEvent`, `ReconnectionRequiredEvent` alias, `TranscriptEventStart`, `TranscriptEventDelta`, `TranscriptEventStop`) and corresponding `LiveInteractionEventTypes` constants.
+  - Extended `CreateInteractionEvent` with `generationConfig`, `input`, and `inputMode`.
+- **Interactions Model Catalog (`InteractionModels.geminiTranscribe1`)**:
+  - Added `InteractionModels.geminiTranscribe1` (`'gemini-transcribe-1'`).
+- **SDK Client Telemetry Alignment (`3.11.1`)**:
+  - Updated `ApiClient.sdkVersion` from `'3.10.0'` to `'3.11.1'`.
+
 ## 2026.12.16
 
 ### Added, Changed & Deprecated (Upstream Parity with `js-genai` 3.10.0 `c5e8e3b47` & `python-genai` 3.10.0 `db47352a0`)
