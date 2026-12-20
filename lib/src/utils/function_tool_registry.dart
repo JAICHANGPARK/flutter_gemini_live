@@ -132,11 +132,36 @@ class GeminiLiveFunctionTool implements CallableTool {
 class GeminiLiveToolRegistry implements CallableTool {
   final Map<String, GeminiLiveFunctionTool> _toolsByName = {};
 
+  /// Whether [callTool] returns an error [FunctionResponse] for unknown
+  /// function names instead of silently skipping them.
+  final bool returnErrorForUnknownFunctions;
+
   /// Creates a [GeminiLiveToolRegistry] with an optional initial list of [tools].
-  GeminiLiveToolRegistry([Iterable<GeminiLiveFunctionTool> tools = const []]) {
+  ///
+  /// Set [returnErrorForUnknownFunctions] to `true` when this registry owns the
+  /// full set of callable tools and should respond with an error for unknown
+  /// function names (matching upstream AFC error handling). Leave `false` when
+  /// composing multiple registries together.
+  GeminiLiveToolRegistry([
+    Iterable<GeminiLiveFunctionTool> tools = const [],
+    this.returnErrorForUnknownFunctions = false,
+  ]) {
     for (final tool in tools) {
       register(tool);
     }
+  }
+
+  /// Builds the standard error [Part] returned when the model invokes an
+  /// unknown function name not registered in the active tools list.
+  static Part buildUnknownFunctionErrorPart(FunctionCall call) {
+    final funcName = call.name ?? '';
+    return Part.fromFunctionResponse(
+      id: call.id,
+      name: funcName,
+      response: <String, dynamic>{
+        'error': "Function '$funcName' is not found in the tools list.",
+      },
+    );
   }
 
   /// Registers or replaces a [GeminiLiveFunctionTool] in the registry.
@@ -169,6 +194,8 @@ class GeminiLiveToolRegistry implements CallableTool {
       final target = _toolsByName[call.name];
       if (target != null) {
         futures.add(target.executeSingle(call));
+      } else if (returnErrorForUnknownFunctions && call.name != null) {
+        futures.add(Future<Part>.value(buildUnknownFunctionErrorPart(call)));
       }
     }
     if (futures.isEmpty) return const <Part>[];

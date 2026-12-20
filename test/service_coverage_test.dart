@@ -410,9 +410,9 @@ void main() {
         expect(seenHeaders['x-goog-api-key'], 'plain-key');
         expect(
           seenHeaders['x-goog-api-client'],
-          'google-genai-sdk/3.11.1 dart/9.9',
+          'google-genai-sdk/3.12.0 dart/9.9',
         );
-        expect(seenHeaders['user-agent'], 'google-genai-sdk/3.11.1 dart/9.9');
+        expect(seenHeaders['user-agent'], 'google-genai-sdk/3.12.0 dart/9.9');
 
         final sentSetup =
             jsonDecode(channel.sentMessages.single as String)

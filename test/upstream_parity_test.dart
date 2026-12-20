@@ -928,7 +928,7 @@ void main() {
           ['x-goog-api-client'],
         );
         expect(mixedHeaders['user-agent'], contains('first/1 second/2'));
-        expect(mixedHeaders['user-agent'], contains('google-genai-sdk/3.11.1'));
+        expect(mixedHeaders['user-agent'], contains('google-genai-sdk/3.12.0'));
         expect(
           'first/1'.allMatches(mixedHeaders['user-agent']!).length,
           1,
@@ -2730,7 +2730,7 @@ void main() {
         final reqHeaders = await telemetryClient.buildRequestHeaders(
           const <String, String>{},
         );
-        expect(reqHeaders['x-goog-api-client'], contains('google-genai-sdk/3.11.1'));
+        expect(reqHeaders['x-goog-api-client'], contains('google-genai-sdk/3.12.0'));
         telemetryClient.close();
       },
     );
@@ -2738,7 +2738,7 @@ void main() {
     test(
       'Refactor parity: unified ApiClient.sdkVersion, parseSystemInstruction, encodeBase64FileInput, cacheControl, and inputAudioStop',
       () {
-        expect(ApiClient.sdkVersion, '3.11.1');
+        expect(ApiClient.sdkVersion, '3.12.0');
         expect(LiveInteractionEventTypes.inputAudioStop, 'input.audio.stop');
 
         final sys = LiveConnectConfig.parseSystemInstruction(['part1', 'part2']);
@@ -2863,8 +2863,8 @@ void main() {
         );
         ai.close();
 
-        // 6. SDK telemetry version is 3.11.1
-        expect(ApiClient.sdkVersion, '3.11.1');
+        // 6. SDK telemetry version is 3.12.0
+        expect(ApiClient.sdkVersion, '3.12.0');
       },
     );
 
@@ -3089,8 +3089,102 @@ void main() {
 
         await conn.detach();
 
-        // 6. SDK telemetry version is 3.11.1
-        expect(ApiClient.sdkVersion, '3.11.1');
+        // 6. SDK telemetry version is 3.12.0
+        expect(ApiClient.sdkVersion, '3.12.0');
+      },
+    );
+
+    test(
+      'Upstream 2026-12-20 (v3.12.0+) parity: InteractionModels.geminiHelium, unknown function error responses in AFC, and 3.12.0 telemetry',
+      () async {
+        // 1. InteractionModels.geminiHelium
+        expect(InteractionModels.geminiHelium, 'gemini-helium');
+
+        // 2. GeminiLiveToolRegistry unknown function error response behavior
+        final knownTool = GeminiLiveFunctionTool(
+          name: 'ping',
+          description: 'Returns pong.',
+          handler: (_) => {'reply': 'pong'},
+        );
+
+        final defaultRegistry = GeminiLiveToolRegistry([knownTool]);
+        final defaultParts = await defaultRegistry.callTool([
+          FunctionCall(id: 'c1', name: 'ping', args: const {}),
+          FunctionCall(id: 'c2', name: 'does_not_exist', args: const {}),
+        ]);
+        expect(defaultParts, hasLength(1));
+        expect(defaultParts.first.functionResponse?.name, 'ping');
+
+        final strictRegistry = GeminiLiveToolRegistry([knownTool], true);
+        final strictParts = await strictRegistry.callTool([
+          FunctionCall(id: 'c1', name: 'ping', args: const {}),
+          FunctionCall(id: 'c2', name: 'does_not_exist', args: const {}),
+        ]);
+        expect(strictParts, hasLength(2));
+        expect(strictParts[0].functionResponse?.id, 'c1');
+        expect(strictParts[0].functionResponse?.response, {'reply': 'pong'});
+        expect(strictParts[1].functionResponse?.id, 'c2');
+        expect(strictParts[1].functionResponse?.name, 'does_not_exist');
+        expect(strictParts[1].functionResponse?.response, {
+          'error': "Function 'does_not_exist' is not found in the tools list.",
+        });
+
+        // 3. GeminiLiveSessionController reportUnknownCallableTools
+        final fakeChannel = FakeWebSocketChannel();
+        final liveService = LiveService(
+          apiKey: 'k',
+          connector: (uri, headers) async {
+            Future<void>(() {
+              fakeChannel.emit(jsonEncode({'setupComplete': <String, dynamic>{}}));
+            });
+            return fakeChannel;
+          },
+        );
+        final controller = GeminiLiveSessionController(
+          liveService: liveService,
+          reportUnknownCallableTools: true,
+        );
+        await controller.connect(
+          LiveConnectParameters(
+            model: LiveModels.gemini38Live,
+            tools: [defaultRegistry],
+          ),
+        );
+        controller.handleServerMessageForTesting(
+          LiveServerMessage.fromJson({
+            'toolCall': {
+              'functionCalls': [
+                {'id': 'k1', 'name': 'ping', 'args': <String, dynamic>{}},
+                {
+                  'id': 'u1',
+                  'name': 'missing_fn',
+                  'args': <String, dynamic>{},
+                },
+              ],
+            },
+          }),
+        );
+        await pumpEventQueue();
+
+        final toolRespMsg = fakeChannel.sentMessages
+            .map((raw) => jsonDecode(raw as String) as Map<String, dynamic>)
+            .firstWhere((m) => m.containsKey('toolResponse'));
+        final fnResponses =
+            (toolRespMsg['toolResponse']['functionResponses'] as List<dynamic>)
+                .cast<Map<String, dynamic>>();
+        expect(fnResponses, hasLength(2));
+        expect(fnResponses[0]['id'], 'k1');
+        expect(fnResponses[0]['response'], {'reply': 'pong'});
+        expect(fnResponses[1]['id'], 'u1');
+        expect(fnResponses[1]['name'], 'missing_fn');
+        expect(fnResponses[1]['response'], {
+          'error': "Function 'missing_fn' is not found in the tools list.",
+        });
+        await controller.disconnect();
+        controller.dispose();
+
+        // 4. SDK telemetry version is 3.12.0
+        expect(ApiClient.sdkVersion, '3.12.0');
       },
     );
   });

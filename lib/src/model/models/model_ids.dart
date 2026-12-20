@@ -113,6 +113,12 @@ abstract final class InteractionModels {
   /// complex software engineering, analytical, and science workflows.
   static const String gemini4Neon = 'gemini-4-neon';
 
+  /// Gemini Helium model (`gemini-helium`).
+  ///
+  /// Best-in-class intelligence with speed and efficiency for high-volume
+  /// workloads, parallel subagents, and complex everyday tasks.
+  static const String geminiHelium = 'gemini-helium';
+
   /// Gemini 3.8 Flash model (`gemini-3.8-flash`).
   static const String gemini38Flash = 'gemini-3.8-flash';
 

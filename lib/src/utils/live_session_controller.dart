@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../live_service.dart';
 import '../model/models.dart';
 import 'connection_metrics_tracker.dart';
+import 'function_tool_registry.dart';
 import 'pcm_audio_buffer.dart';
 import 'reconnect_policy.dart';
 import 'token_usage_tracker.dart';
@@ -116,6 +117,13 @@ class GeminiLiveSessionController extends ChangeNotifier {
   /// Defaults to `true`.
   final bool autoExecuteCallableTools;
 
+  /// Whether to send an error [FunctionResponse] for incoming tool calls whose
+  /// function name is not handled by any registered [CallableTool].
+  ///
+  /// Defaults to `false` so applications handling unknown calls manually keep
+  /// their existing behavior.
+  final bool reportUnknownCallableTools;
+
   LiveSessionState _state = LiveSessionState.disconnected;
   LiveSession? _session;
   LiveConnectParameters? _lastConnectParams;
@@ -173,6 +181,7 @@ class GeminiLiveSessionController extends ChangeNotifier {
     GeminiConnectionMetricsTracker? connectionMetrics,
     this.reconnectPolicy,
     this.autoExecuteCallableTools = true,
+    this.reportUnknownCallableTools = false,
   }) : tokenTracker = tokenTracker ?? GeminiTokenUsageTracker(),
        connectionMetrics =
            connectionMetrics ?? GeminiConnectionMetricsTracker();
@@ -842,6 +851,30 @@ class GeminiLiveSessionController extends ChangeNotifier {
           }
         }
       } catch (_) {}
+    }
+    if (reportUnknownCallableTools) {
+      final respondedIds = responses
+          .map((r) => r.id)
+          .whereType<String>()
+          .toSet();
+      final respondedNames = responses
+          .map((r) => r.name)
+          .whereType<String>()
+          .toSet();
+      for (final call in calls) {
+        if (call.name == null) continue;
+        final handled =
+            (call.id != null && respondedIds.contains(call.id)) ||
+            (call.id == null && respondedNames.contains(call.name));
+        if (!handled) {
+          final errorPart = GeminiLiveToolRegistry.buildUnknownFunctionErrorPart(
+            call,
+          );
+          if (errorPart.functionResponse != null) {
+            responses.add(errorPart.functionResponse!);
+          }
+        }
+      }
     }
     if (responses.isNotEmpty) {
       sendToolResponses(responses);

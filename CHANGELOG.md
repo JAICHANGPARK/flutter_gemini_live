@@ -1,3 +1,13 @@
+## 2026.12.20
+
+### Added & Updated (Upstream Parity with `js-genai` 3.12.0 `073128143` & `python-genai` 3.12.0 `ff3167c19`)
+- **Interactions Model Catalog (`InteractionModels.geminiHelium`)**:
+  - Added `InteractionModels.geminiHelium` (`'gemini-helium'`) for high-volume workloads, parallel subagents, and complex everyday tasks.
+- **Unknown Function Error Responses in AFC / Callable Tools (`GeminiLiveToolRegistry`, `GeminiLiveSessionController`)**:
+  - Added `GeminiLiveToolRegistry.buildUnknownFunctionErrorPart()`, `GeminiLiveToolRegistry(tools, returnErrorForUnknownFunctions)`, and `GeminiLiveSessionController(reportUnknownCallableTools: ...)` to return `"Function '<name>' is not found in the tools list."` error responses instead of silently dropping unknown function calls when enabled.
+- **SDK Client Telemetry Alignment (`3.12.0`)**:
+  - Updated `ApiClient.sdkVersion` from `'3.11.1'` to `'3.12.0'`.
+
 ## 2026.12.17
 
 ### Added & Updated (Upstream Parity with `js-genai` 3.11.1 `0013d25f5` & `python-genai` 3.11.1 `a2c9ff288`)
