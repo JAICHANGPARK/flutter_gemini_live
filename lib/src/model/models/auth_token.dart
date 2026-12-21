@@ -122,39 +122,18 @@ class LiveConnectConstraints {
   }
 
   factory LiveConnectConstraints.fromJson(Map<String, dynamic> json) {
-    final normalized = <String, dynamic>{
-      ...json,
-      if (!json.containsKey('system_instruction') &&
-          json.containsKey('systemInstruction'))
-        'system_instruction': json['systemInstruction'],
-      if (!json.containsKey('realtime_input_config') &&
-          json.containsKey('realtimeInputConfig'))
-        'realtime_input_config': json['realtimeInputConfig'],
-      if (!json.containsKey('session_resumption') &&
-          json.containsKey('sessionResumption'))
-        'session_resumption': json['sessionResumption'],
-      if (!json.containsKey('context_window_compression') &&
-          json.containsKey('contextWindowCompression'))
-        'context_window_compression': json['contextWindowCompression'],
-      if (!json.containsKey('input_audio_transcription') &&
-          json.containsKey('inputAudioTranscription'))
-        'input_audio_transcription': json['inputAudioTranscription'],
-      if (!json.containsKey('output_audio_transcription') &&
-          json.containsKey('outputAudioTranscription'))
-        'output_audio_transcription': json['outputAudioTranscription'],
-      if (!json.containsKey('avatar_config') &&
-          json.containsKey('avatarConfig'))
-        'avatar_config': json['avatarConfig'],
-      if (!json.containsKey('safety_settings') &&
-          json.containsKey('safetySettings'))
-        'safety_settings': json['safetySettings'],
-      if (!json.containsKey('history_config') &&
-          json.containsKey('historyConfig'))
-        'history_config': json['historyConfig'],
-      if (!json.containsKey('translation_config') &&
-          json.containsKey('translationConfig'))
-        'translation_config': json['translationConfig'],
-    };
+    final normalized = _normalizeJsonKeyAliases(json, const {
+      'systemInstruction': 'system_instruction',
+      'realtimeInputConfig': 'realtime_input_config',
+      'sessionResumption': 'session_resumption',
+      'contextWindowCompression': 'context_window_compression',
+      'inputAudioTranscription': 'input_audio_transcription',
+      'outputAudioTranscription': 'output_audio_transcription',
+      'avatarConfig': 'avatar_config',
+      'safetySettings': 'safety_settings',
+      'historyConfig': 'history_config',
+      'translationConfig': 'translation_config',
+    });
     final parsed = _$LiveConnectConstraintsFromJson(normalized);
     final rawConfig = json['config'];
     return LiveConnectConstraints(
@@ -212,22 +191,13 @@ class CreateAuthTokenConfig {
   });
 
   factory CreateAuthTokenConfig.fromJson(Map<String, dynamic> json) {
-    final normalized = <String, dynamic>{
-      ...json,
-      if (!json.containsKey('http_options') && json.containsKey('httpOptions'))
-        'http_options': json['httpOptions'],
-      if (!json.containsKey('expire_time') && json.containsKey('expireTime'))
-        'expire_time': json['expireTime'],
-      if (!json.containsKey('new_session_expire_time') &&
-          json.containsKey('newSessionExpireTime'))
-        'new_session_expire_time': json['newSessionExpireTime'],
-      if (!json.containsKey('live_connect_constraints') &&
-          json.containsKey('liveConnectConstraints'))
-        'live_connect_constraints': json['liveConnectConstraints'],
-      if (!json.containsKey('lock_additional_fields') &&
-          json.containsKey('lockAdditionalFields'))
-        'lock_additional_fields': json['lockAdditionalFields'],
-    };
+    final normalized = _normalizeJsonKeyAliases(json, const {
+      'httpOptions': 'http_options',
+      'expireTime': 'expire_time',
+      'newSessionExpireTime': 'new_session_expire_time',
+      'liveConnectConstraints': 'live_connect_constraints',
+      'lockAdditionalFields': 'lock_additional_fields',
+    });
     return _$CreateAuthTokenConfigFromJson(normalized);
   }
 

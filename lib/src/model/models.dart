@@ -45,3 +45,71 @@ Object? _googleMapsToJson(Object? value) {
   }
   return value;
 }
+
+/// Returns a shallow copy of [json] with any missing target keys populated
+/// from their alias keys in [aliasToTarget] (`{sourceKey: targetKey}`).
+///
+/// Returns [json] directly when no alias keys need to be copied.
+Map<String, dynamic> _normalizeJsonKeyAliases(
+  Map<String, dynamic> json,
+  Map<String, String> aliasToTarget,
+) {
+  Map<String, dynamic>? normalized;
+  for (final entry in aliasToTarget.entries) {
+    final sourceKey = entry.key;
+    final targetKey = entry.value;
+    if (!json.containsKey(targetKey) && json.containsKey(sourceKey)) {
+      normalized ??= Map<String, dynamic>.of(json);
+      normalized[targetKey] = json[sourceKey];
+    }
+  }
+  return normalized ?? json;
+}
+
+/// Recursively normalizes typed media/tool objects (`ImageContent`,
+/// `DocumentContent`, `AudioContent`, `VideoContent`, `Tool`), lists, and
+/// maps into JSON-serializable payloads.
+///
+/// When [encodeBinaryDataField] is `true`, raw binary values (`List<int>` or
+/// `TypedData`) stored under a `'data'` map key are base64-encoded via
+/// [encodeBase64FileInput].
+Object? _normalizeWirePayload(
+  Object? value, {
+  bool encodeBinaryDataField = false,
+}) {
+  if (value is ImageContent) return value.toJson();
+  if (value is DocumentContent) return value.toJson();
+  if (value is AudioContent) return value.toJson();
+  if (value is VideoContent) return value.toJson();
+  if (value is Tool) return value.toJson();
+  if (value is List) {
+    return value
+        .map(
+          (e) => e == null
+              ? null
+              : _normalizeWirePayload(
+                  e,
+                  encodeBinaryDataField: encodeBinaryDataField,
+                ),
+        )
+        .toList();
+  }
+  if (value is Map) {
+    final result = <String, dynamic>{};
+    value.forEach((key, entryValue) {
+      final k = key.toString();
+      if (encodeBinaryDataField &&
+          k == 'data' &&
+          (entryValue is List<int> || entryValue is TypedData)) {
+        result[k] = encodeBase64FileInput(entryValue);
+      } else {
+        result[k] = _normalizeWirePayload(
+          entryValue,
+          encodeBinaryDataField: encodeBinaryDataField,
+        );
+      }
+    });
+    return result;
+  }
+  return value;
+}

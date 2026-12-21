@@ -1,7 +1,7 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../model/models.dart';
+import '_widget_helpers.dart';
 import 'live_adaptive_layout.dart';
 
 /// A modal bottom sheet widget for selecting Gemini Live voice personas.
@@ -165,14 +165,7 @@ class _GeminiLiveVoiceSelectorSheetState
 
   @override
   Widget build(BuildContext context) {
-    Brightness? brightness;
-    try {
-      brightness = Theme.of(context).brightness;
-    } catch (_) { // coverage:ignore-line
-      brightness = CupertinoTheme.maybeBrightnessOf(context); // coverage:ignore-line
-    }
-
-    final isDark = brightness == Brightness.dark;
+    final isDark = resolveIsDarkBrightness(context);
     final effectiveVoices =
         widget.voices ?? GeminiLiveVoiceSelectorSheet.defaultLiveVoices;
 

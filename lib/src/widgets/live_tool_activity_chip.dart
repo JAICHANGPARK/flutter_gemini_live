@@ -1,8 +1,8 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../model/models.dart';
 import '../utils/live_session_controller.dart';
+import '_widget_helpers.dart';
 
 /// Builder signature for customizing the label text or widget inside [GeminiLiveToolActivityChip].
 typedef GeminiLiveToolLabelBuilder =
@@ -125,13 +125,7 @@ class GeminiLiveToolActivityChip extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    Brightness? brightness;
-    try {
-      brightness = Theme.of(context).brightness;
-    } catch (_) { // coverage:ignore-line
-      brightness = CupertinoTheme.maybeBrightnessOf(context); // coverage:ignore-line
-    }
-    final isDark = brightness == Brightness.dark;
+    final isDark = resolveIsDarkBrightness(context);
 
     final effectiveBg =
         backgroundColor ??

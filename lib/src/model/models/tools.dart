@@ -63,11 +63,9 @@ class ToolCall {
 
   ToolCall({this.id, this.toolType, this.args});
 
-  factory ToolCall.fromJson(Map<String, dynamic> json) => _$ToolCallFromJson({
-    ...json,
-    if (!json.containsKey('tool_type') && json.containsKey('toolType'))
-      'tool_type': json['toolType'],
-  });
+  factory ToolCall.fromJson(Map<String, dynamic> json) => _$ToolCallFromJson(
+    _normalizeJsonKeyAliases(json, const {'toolType': 'tool_type'}),
+  );
 
   Map<String, dynamic> toJson() => _$ToolCallToJson(this);
 }
@@ -82,11 +80,9 @@ class ToolResponse {
   ToolResponse({this.id, this.toolType, this.response});
 
   factory ToolResponse.fromJson(Map<String, dynamic> json) =>
-      _$ToolResponseFromJson({
-        ...json,
-        if (!json.containsKey('tool_type') && json.containsKey('toolType'))
-          'tool_type': json['toolType'],
-      });
+      _$ToolResponseFromJson(
+        _normalizeJsonKeyAliases(json, const {'toolType': 'tool_type'}),
+      );
 
   Map<String, dynamic> toJson() => _$ToolResponseToJson(this);
 }
@@ -163,16 +159,17 @@ class FunctionResponseBlob {
   /// Decodes the base64 [data] payload into raw bytes, if present.
   Uint8List? get bytes => data == null ? null : base64Decode(data!);
 
-  factory FunctionResponseBlob.fromJson(Map<String, dynamic> json) =>
-      _$FunctionResponseBlobFromJson({
-        ...json,
-        if (json['data'] != null) 'data': encodeBase64FileInput(json['data']),
-        if (!json.containsKey('mime_type') && json.containsKey('mimeType'))
-          'mime_type': json['mimeType'],
-        if (!json.containsKey('display_name') &&
-            json.containsKey('displayName'))
-          'display_name': json['displayName'],
-      });
+  factory FunctionResponseBlob.fromJson(Map<String, dynamic> json) {
+    final normalized = _normalizeJsonKeyAliases(json, const {
+      'mimeType': 'mime_type',
+      'displayName': 'display_name',
+    });
+    return _$FunctionResponseBlobFromJson(
+      json['data'] == null
+          ? normalized
+          : {...normalized, 'data': encodeBase64FileInput(json['data'])},
+    );
+  }
 
   Map<String, dynamic> toJson() => _$FunctionResponseBlobToJson(this);
 }
@@ -187,16 +184,13 @@ class FunctionResponseFileData {
   FunctionResponseFileData({this.fileUri, this.mimeType, this.displayName});
 
   factory FunctionResponseFileData.fromJson(Map<String, dynamic> json) =>
-      _$FunctionResponseFileDataFromJson({
-        ...json,
-        if (!json.containsKey('file_uri') && json.containsKey('fileUri'))
-          'file_uri': json['fileUri'],
-        if (!json.containsKey('mime_type') && json.containsKey('mimeType'))
-          'mime_type': json['mimeType'],
-        if (!json.containsKey('display_name') &&
-            json.containsKey('displayName'))
-          'display_name': json['displayName'],
-      });
+      _$FunctionResponseFileDataFromJson(
+        _normalizeJsonKeyAliases(json, const {
+          'fileUri': 'file_uri',
+          'mimeType': 'mime_type',
+          'displayName': 'display_name',
+        }),
+      );
 
   Map<String, dynamic> toJson() => _$FunctionResponseFileDataToJson(this);
 }
@@ -471,17 +465,21 @@ class FunctionResponse {
     this.parts,
   });
 
-  factory FunctionResponse.fromJson(Map<String, dynamic> json) =>
-      _$FunctionResponseFromJson({
-        ...json,
-        if (!json.containsKey('will_continue') &&
-            json.containsKey('willContinue'))
-          'will_continue': json['willContinue'],
-        if (json['parts'] is List)
-          'parts': (json['parts'] as List)
-              .map((e) => e is FunctionResponsePart ? e.toJson() : e)
-              .toList(),
-      });
+  factory FunctionResponse.fromJson(Map<String, dynamic> json) {
+    final normalized = _normalizeJsonKeyAliases(json, const {
+      'willContinue': 'will_continue',
+    });
+    return _$FunctionResponseFromJson(
+      json['parts'] is List
+          ? {
+              ...normalized,
+              'parts': (json['parts'] as List)
+                  .map((e) => e is FunctionResponsePart ? e.toJson() : e)
+                  .toList(),
+            }
+          : normalized,
+    );
+  }
 
   Map<String, dynamic> toJson() => _$FunctionResponseToJson(this);
 }
@@ -517,15 +515,12 @@ class FunctionDeclaration {
   });
 
   factory FunctionDeclaration.fromJson(Map<String, dynamic> json) =>
-      _$FunctionDeclarationFromJson({
-        ...json,
-        if (!json.containsKey('defer_loading') &&
-            json.containsKey('deferLoading'))
-          'defer_loading': json['deferLoading'],
-        if (!json.containsKey('short_description') &&
-            json.containsKey('shortDescription'))
-          'short_description': json['shortDescription'],
-      });
+      _$FunctionDeclarationFromJson(
+        _normalizeJsonKeyAliases(json, const {
+          'deferLoading': 'defer_loading',
+          'shortDescription': 'short_description',
+        }),
+      );
 
   Map<String, dynamic> toJson() => _$FunctionDeclarationToJson(this);
 }
@@ -588,14 +583,12 @@ class SearchTypes {
   const SearchTypes({this.webSearch, this.imageSearch});
 
   factory SearchTypes.fromJson(Map<String, dynamic> json) =>
-      _$SearchTypesFromJson({
-        ...json,
-        if (!json.containsKey('web_search') && json.containsKey('webSearch'))
-          'web_search': json['webSearch'],
-        if (!json.containsKey('image_search') &&
-            json.containsKey('imageSearch'))
-          'image_search': json['imageSearch'],
-      });
+      _$SearchTypesFromJson(
+        _normalizeJsonKeyAliases(json, const {
+          'webSearch': 'web_search',
+          'imageSearch': 'image_search',
+        }),
+      );
 
   Map<String, dynamic> toJson() => _$SearchTypesToJson(this);
 }
@@ -622,21 +615,14 @@ class GoogleSearch {
   });
 
   factory GoogleSearch.fromJson(Map<String, dynamic> json) =>
-      _$GoogleSearchFromJson({
-        ...json,
-        if (!json.containsKey('exclude_domains') &&
-            json.containsKey('excludeDomains'))
-          'exclude_domains': json['excludeDomains'],
-        if (!json.containsKey('time_range_filter') &&
-            json.containsKey('timeRangeFilter'))
-          'time_range_filter': json['timeRangeFilter'],
-        if (!json.containsKey('blocking_confidence') &&
-            json.containsKey('blockingConfidence'))
-          'blocking_confidence': json['blockingConfidence'],
-        if (!json.containsKey('search_types') &&
-            json.containsKey('searchTypes'))
-          'search_types': json['searchTypes'],
-      });
+      _$GoogleSearchFromJson(
+        _normalizeJsonKeyAliases(json, const {
+          'excludeDomains': 'exclude_domains',
+          'timeRangeFilter': 'time_range_filter',
+          'blockingConfidence': 'blocking_confidence',
+          'searchTypes': 'search_types',
+        }),
+      );
 
   Map<String, dynamic> toJson() => _$GoogleSearchToJson(this);
 }
@@ -680,13 +666,12 @@ class AuthConfig {
   const AuthConfig({this.apiKey, this.authType});
 
   factory AuthConfig.fromJson(Map<String, dynamic> json) =>
-      _$AuthConfigFromJson({
-        ...json,
-        if (!json.containsKey('api_key') && json.containsKey('apiKey'))
-          'api_key': json['apiKey'],
-        if (!json.containsKey('auth_type') && json.containsKey('authType'))
-          'auth_type': json['authType'],
-      });
+      _$AuthConfigFromJson(
+        _normalizeJsonKeyAliases(json, const {
+          'apiKey': 'api_key',
+          'authType': 'auth_type',
+        }),
+      );
 
   Map<String, dynamic> toJson() => _$AuthConfigToJson(this);
 }
@@ -714,17 +699,13 @@ class GoogleMaps {
   const GoogleMaps({this.authConfig, this.enableWidget, this.groundingTypes});
 
   factory GoogleMaps.fromJson(Map<String, dynamic> json) =>
-      _$GoogleMapsFromJson({
-        ...json,
-        if (!json.containsKey('auth_config') && json.containsKey('authConfig'))
-          'auth_config': json['authConfig'],
-        if (!json.containsKey('enable_widget') &&
-            json.containsKey('enableWidget'))
-          'enable_widget': json['enableWidget'],
-        if (!json.containsKey('grounding_types') &&
-            json.containsKey('groundingTypes'))
-          'grounding_types': json['groundingTypes'],
-      });
+      _$GoogleMapsFromJson(
+        _normalizeJsonKeyAliases(json, const {
+          'authConfig': 'auth_config',
+          'enableWidget': 'enable_widget',
+          'groundingTypes': 'grounding_types',
+        }),
+      );
 
   Map<String, dynamic> toJson() => _$GoogleMapsToJson(this);
 }
@@ -756,15 +737,12 @@ class StreamableHttpTransport {
   });
 
   factory StreamableHttpTransport.fromJson(Map<String, dynamic> json) =>
-      _$StreamableHttpTransportFromJson({
-        ...json,
-        if (!json.containsKey('sse_read_timeout') &&
-            json.containsKey('sseReadTimeout'))
-          'sse_read_timeout': json['sseReadTimeout'],
-        if (!json.containsKey('terminate_on_close') &&
-            json.containsKey('terminateOnClose'))
-          'terminate_on_close': json['terminateOnClose'],
-      });
+      _$StreamableHttpTransportFromJson(
+        _normalizeJsonKeyAliases(json, const {
+          'sseReadTimeout': 'sse_read_timeout',
+          'terminateOnClose': 'terminate_on_close',
+        }),
+      );
 
   Map<String, dynamic> toJson() => _$StreamableHttpTransportToJson(this);
 }
@@ -793,15 +771,12 @@ class McpServer {
   });
 
   factory McpServer.fromJson(Map<String, dynamic> json) =>
-      _$McpServerFromJson({
-        ...json,
-        if (!json.containsKey('streamable_http_transport') &&
-            json.containsKey('streamableHttpTransport'))
-          'streamable_http_transport': json['streamableHttpTransport'],
-        if (!json.containsKey('defer_loading') &&
-            json.containsKey('deferLoading'))
-          'defer_loading': json['deferLoading'],
-      });
+      _$McpServerFromJson(
+        _normalizeJsonKeyAliases(json, const {
+          'streamableHttpTransport': 'streamable_http_transport',
+          'deferLoading': 'defer_loading',
+        }),
+      );
 
   Map<String, dynamic> toJson() => _$McpServerToJson(this);
 }
@@ -849,18 +824,22 @@ class Tool {
   List<McpServer>? get typedMcpServers =>
       mcpServers?.map(McpServer.fromJson).toList();
 
-  factory Tool.fromJson(Map<String, dynamic> json) => _$ToolFromJson({
-    ...json,
-    if (!json.containsKey('function_declarations') &&
-        json.containsKey('functionDeclarations'))
-      'function_declarations': (json['functionDeclarations'] as List)
-          .map((e) => e is FunctionDeclaration ? e.toJson() : e)
-          .toList()
-    else if (json['function_declarations'] is List)
-      'function_declarations': (json['function_declarations'] as List)
-          .map((e) => e is FunctionDeclaration ? e.toJson() : e)
-          .toList(),
-  });
+  factory Tool.fromJson(Map<String, dynamic> json) {
+    final normalized = _normalizeJsonKeyAliases(json, const {
+      'functionDeclarations': 'function_declarations',
+    });
+    final rawDecls = normalized['function_declarations'];
+    return _$ToolFromJson(
+      rawDecls is List
+          ? {
+              ...normalized,
+              'function_declarations': rawDecls
+                  .map((e) => e is FunctionDeclaration ? e.toJson() : e)
+                  .toList(),
+            }
+          : normalized,
+    );
+  }
 
   Map<String, dynamic> toJson() => _$ToolToJson(this);
 }

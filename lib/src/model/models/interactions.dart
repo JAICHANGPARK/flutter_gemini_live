@@ -986,7 +986,7 @@ class CreateInteractionEvent {
   Map<String, dynamic> toJson() => <String, dynamic>{
     'event_type': eventType,
     if (generationConfig != null) 'generation_config': generationConfig,
-    if (input != null) 'input': _normalizeInteractionWireObject(input),
+    if (input != null) 'input': _normalizeWirePayload(input),
     if (inputMode != null) 'input_mode': inputMode,
     if (model != null) 'model': model,
     if (previousInteractionId != null)

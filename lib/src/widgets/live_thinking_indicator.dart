@@ -1,7 +1,7 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../utils/live_session_controller.dart';
+import '_widget_helpers.dart';
 
 /// Builder signature for customizing the header label inside [GeminiLiveThinkingIndicator].
 typedef GeminiLiveThinkingLabelBuilder =
@@ -188,13 +188,7 @@ class _GeminiLiveThinkingIndicatorState
       return const SizedBox.shrink();
     }
 
-    Brightness? brightness;
-    try {
-      brightness = Theme.of(context).brightness;
-    } catch (_) {
-      brightness = CupertinoTheme.maybeBrightnessOf(context);
-    }
-    final isDark = brightness == Brightness.dark;
+    final isDark = resolveIsDarkBrightness(context);
 
     final effectiveAccent =
         widget.accentColor ??

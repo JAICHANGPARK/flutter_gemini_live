@@ -82,19 +82,6 @@ abstract final class TranscriptionType {
   static const String interim = 'interim';
 }
 
-Object? _normalizeInteractionWireObject(Object? value) {
-  if (value is ImageContent) return value.toJson();
-  if (value is DocumentContent) return value.toJson();
-  if (value is AudioContent) return value.toJson();
-  if (value is VideoContent) return value.toJson();
-  if (value is Tool) return value.toJson();
-  if (value is Map) return Map<String, dynamic>.from(value);
-  if (value is List) {
-    return value.map((e) => _normalizeInteractionWireObject(e)).toList();
-  }
-  return value;
-}
-
 /// Configuration for automatic standby during idle periods in a live interaction.
 class StandbyConfig {
   /// Duration of inactivity in seconds (supported range `[5, 60]`) before
@@ -594,7 +581,7 @@ class InputEvent {
     'event_type': eventType,
     if (content != null)
       'content': content!
-          .map((e) => _normalizeInteractionWireObject(e))
+          .map((e) => _normalizeWirePayload(e))
           .toList(),
     if (mode != null) 'mode': mode,
   };
@@ -638,7 +625,7 @@ class InteractionConfigUpdate {
     'event_type': eventType,
     if (systemInstruction != null) 'system_instruction': systemInstruction,
     if (tools != null)
-      'tools': tools!.map((t) => _normalizeInteractionWireObject(t)).toList(),
+      'tools': tools!.map((t) => _normalizeWirePayload(t)).toList(),
   };
 }
 

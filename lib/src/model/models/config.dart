@@ -31,19 +31,20 @@ class ThinkingConfig {
   /// (`'XHIGH'`) and lowercase (`'xhigh'`) [thinkingLevel] wire values.
   factory ThinkingConfig.fromJson(Map<String, dynamic> json) {
     final rawLevel = json['thinking_level'] ?? json['thinkingLevel'];
-    return _$ThinkingConfigFromJson({
-      ...json,
-      if (!json.containsKey('include_thoughts') &&
-          json.containsKey('includeThoughts'))
-        'include_thoughts': json['includeThoughts'],
-      if (!json.containsKey('thinking_budget') &&
-          json.containsKey('thinkingBudget'))
-        'thinking_budget': json['thinkingBudget'],
-      if (rawLevel != null)
-        'thinking_level': rawLevel is String
-            ? rawLevel.toUpperCase()
-            : rawLevel,
+    final normalized = _normalizeJsonKeyAliases(json, const {
+      'includeThoughts': 'include_thoughts',
+      'thinkingBudget': 'thinking_budget',
     });
+    return _$ThinkingConfigFromJson(
+      rawLevel == null
+          ? normalized
+          : {
+              ...normalized,
+              'thinking_level': rawLevel is String
+                  ? rawLevel.toUpperCase()
+                  : rawLevel,
+            },
+    );
   }
 
   /// Serializes this [ThinkingConfig] to a JSON map.
@@ -156,16 +157,12 @@ class GenerationConfig {
   TranslationConfig? get streamTranslationConfig => translationConfig;
 
   factory GenerationConfig.fromJson(Map<String, dynamic> json) =>
-      _$GenerationConfigFromJson({
-        ...json,
-        if (!json.containsKey('stream_function_call_arguments') &&
-            json.containsKey('streamFunctionCallArguments'))
-          'stream_function_call_arguments':
-              json['streamFunctionCallArguments'],
-        if (!json.containsKey('cache_control') &&
-            json.containsKey('cacheControl'))
-          'cache_control': json['cacheControl'],
-      });
+      _$GenerationConfigFromJson(
+        _normalizeJsonKeyAliases(json, const {
+          'streamFunctionCallArguments': 'stream_function_call_arguments',
+          'cacheControl': 'cache_control',
+        }),
+      );
 
   Map<String, dynamic> toJson() => _$GenerationConfigToJson(this);
 
@@ -413,14 +410,12 @@ class AudioTranscriptionConfig {
 
   /// Creates an [AudioTranscriptionConfig] from a JSON map.
   factory AudioTranscriptionConfig.fromJson(Map<String, dynamic> json) =>
-      _$AudioTranscriptionConfigFromJson({
-        ...json,
-        if (!json.containsKey('word_timestamp') &&
-            json.containsKey('wordTimestamp'))
-          'word_timestamp': json['wordTimestamp'],
-        if (!json.containsKey('source_text') && json.containsKey('sourceText'))
-          'source_text': json['sourceText'],
-      });
+      _$AudioTranscriptionConfigFromJson(
+        _normalizeJsonKeyAliases(json, const {
+          'wordTimestamp': 'word_timestamp',
+          'sourceText': 'source_text',
+        }),
+      );
 
   /// Serializes this [AudioTranscriptionConfig] to a JSON map.
   Map<String, dynamic> toJson() => _$AudioTranscriptionConfigToJson(this);
@@ -443,11 +438,9 @@ class SmartTranscriptionMode {
 
   /// Creates a [SmartTranscriptionMode] from a JSON map.
   factory SmartTranscriptionMode.fromJson(Map<String, dynamic> json) =>
-      _$SmartTranscriptionModeFromJson({
-        ...json,
-        if (!json.containsKey('source_text') && json.containsKey('sourceText'))
-          'source_text': json['sourceText'],
-      });
+      _$SmartTranscriptionModeFromJson(
+        _normalizeJsonKeyAliases(json, const {'sourceText': 'source_text'}),
+      );
 
   /// Serializes this [SmartTranscriptionMode] to a JSON map.
   Map<String, dynamic> toJson() => _$SmartTranscriptionModeToJson(this);
@@ -477,15 +470,12 @@ class ProactivityConfig {
   /// Supports both `snake_case` (`proactive_audio`, `proactive_video`) and
   /// `camelCase` (`proactiveAudio`, `proactiveVideo`) keys.
   factory ProactivityConfig.fromJson(Map<String, dynamic> json) =>
-      _$ProactivityConfigFromJson({
-        ...json,
-        if (!json.containsKey('proactive_audio') &&
-            json.containsKey('proactiveAudio'))
-          'proactive_audio': json['proactiveAudio'],
-        if (!json.containsKey('proactive_video') &&
-            json.containsKey('proactiveVideo'))
-          'proactive_video': json['proactiveVideo'],
-      });
+      _$ProactivityConfigFromJson(
+        _normalizeJsonKeyAliases(json, const {
+          'proactiveAudio': 'proactive_audio',
+          'proactiveVideo': 'proactive_video',
+        }),
+      );
 
   /// Serializes this [ProactivityConfig] to a JSON map.
   Map<String, dynamic> toJson() => _$ProactivityConfigToJson(this);
@@ -708,23 +698,14 @@ class HttpOptions {
 
   /// Creates [HttpOptions] from a JSON map (supports both `camelCase` and `snake_case`).
   factory HttpOptions.fromJson(Map<String, dynamic> json) {
-    final normalized = <String, dynamic>{
-      ...json,
-      if (!json.containsKey('base_url') && json.containsKey('baseUrl'))
-        'base_url': json['baseUrl'],
-      if (!json.containsKey('api_version') && json.containsKey('apiVersion'))
-        'api_version': json['apiVersion'],
-      if (!json.containsKey('extra_body') && json.containsKey('extraBody'))
-        'extra_body': json['extraBody'],
-      if (!json.containsKey('retry_options') &&
-          json.containsKey('retryOptions'))
-        'retry_options': json['retryOptions'],
-      if (!json.containsKey('client_args') && json.containsKey('clientArgs'))
-        'client_args': json['clientArgs'],
-      if (!json.containsKey('async_client_args') &&
-          json.containsKey('asyncClientArgs'))
-        'async_client_args': json['asyncClientArgs'],
-    };
+    final normalized = _normalizeJsonKeyAliases(json, const {
+      'baseUrl': 'base_url',
+      'apiVersion': 'api_version',
+      'extraBody': 'extra_body',
+      'retryOptions': 'retry_options',
+      'clientArgs': 'client_args',
+      'asyncClientArgs': 'async_client_args',
+    });
     return _$HttpOptionsFromJson(normalized);
   }
 

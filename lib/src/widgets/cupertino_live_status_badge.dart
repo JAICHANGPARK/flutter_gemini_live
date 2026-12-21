@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 
+import '_widget_helpers.dart';
 import 'live_status_badge.dart';
 
 export 'live_status_badge.dart' show GeminiLiveSessionState;
@@ -138,7 +139,7 @@ class CupertinoGeminiLiveStatusBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _CupertinoPulseDot(
+          GeminiLivePulseDot(
             color: statusColor,
             isPulsing: isAnimated,
           ),
@@ -155,98 +156,6 @@ class CupertinoGeminiLiveStatusBadge extends StatelessWidget {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _CupertinoPulseDot extends StatefulWidget {
-  final Color color;
-  final bool isPulsing;
-
-  const _CupertinoPulseDot({required this.color, required this.isPulsing});
-
-  @override
-  State<_CupertinoPulseDot> createState() => _CupertinoPulseDotState();
-}
-
-class _CupertinoPulseDotState extends State<_CupertinoPulseDot>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    );
-    if (widget.isPulsing) {
-      _controller.repeat(reverse: true);
-    }
-  }
-
-  @override
-  void didUpdateWidget(_CupertinoPulseDot oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.isPulsing && !_controller.isAnimating) {
-      _controller.repeat(reverse: true);
-    } else if (!widget.isPulsing && _controller.isAnimating) {
-      _controller.stop();
-      _controller.reset();
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (!widget.isPulsing) {
-      return Container(
-        width: 7.0,
-        height: 7.0,
-        decoration: BoxDecoration(
-          color: widget.color,
-          shape: BoxShape.circle,
-        ),
-      );
-    }
-
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        final haloScale = 1.0 + (_controller.value * 0.9);
-        final haloOpacity = (1.0 - _controller.value).clamp(0.0, 0.45);
-
-        return Stack(
-          alignment: Alignment.center,
-          children: [
-            Transform.scale(
-              scale: haloScale,
-              child: Container(
-                width: 7.0,
-                height: 7.0,
-                decoration: BoxDecoration(
-                  color: widget.color.withValues(alpha: haloOpacity),
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ),
-            child!,
-          ],
-        );
-      },
-      child: Container(
-        width: 7.0,
-        height: 7.0,
-        decoration: BoxDecoration(
-          color: widget.color,
-          shape: BoxShape.circle,
-        ),
       ),
     );
   }

@@ -1,5 +1,6 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+
+import '_widget_helpers.dart';
 
 /// An all-in-one floating call control bar for Gemini Live voice and multimodal sessions.
 ///
@@ -63,14 +64,7 @@ class GeminiLiveControlBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Brightness? brightness;
-    try {
-      brightness = Theme.of(context).brightness;
-    } catch (_) { // coverage:ignore-line
-      brightness = CupertinoTheme.maybeBrightnessOf(context); // coverage:ignore-line
-    }
-
-    final isDark = brightness == Brightness.dark;
+    final isDark = resolveIsDarkBrightness(context);
 
     final defaultBg = backgroundColor ??
         (isDark

@@ -43,13 +43,16 @@ class VoiceAudioData {
   /// Decodes the base64 [data] into raw audio bytes.
   Uint8List get bytes => base64Decode(data);
 
-  factory VoiceAudioData.fromJson(Map<String, dynamic> json) =>
-      _$VoiceAudioDataFromJson({
-        ...json,
-        if (json['data'] != null) 'data': encodeBase64FileInput(json['data']),
-        if (!json.containsKey('mime_type') && json.containsKey('mimeType'))
-          'mime_type': json['mimeType'],
-      });
+  factory VoiceAudioData.fromJson(Map<String, dynamic> json) {
+    final normalized = _normalizeJsonKeyAliases(json, const {
+      'mimeType': 'mime_type',
+    });
+    return _$VoiceAudioDataFromJson(
+      json['data'] == null
+          ? normalized
+          : {...normalized, 'data': encodeBase64FileInput(json['data'])},
+    );
+  }
 
   Map<String, dynamic> toJson() => _$VoiceAudioDataToJson(this);
 }
@@ -70,11 +73,9 @@ class PromptedVoice {
   PromptedVoice({required this.input, this.baseVoice});
 
   factory PromptedVoice.fromJson(Map<String, dynamic> json) =>
-      _$PromptedVoiceFromJson({
-        ...json,
-        if (!json.containsKey('base_voice') && json.containsKey('baseVoice'))
-          'base_voice': json['baseVoice'],
-      });
+      _$PromptedVoiceFromJson(
+        _normalizeJsonKeyAliases(json, const {'baseVoice': 'base_voice'}),
+      );
 
   Map<String, dynamic> toJson() => _$PromptedVoiceToJson(this);
 }
@@ -726,18 +727,16 @@ class SpeechConfig {
         : rawNorm is String
         ? rawNorm.toUpperCase()
         : rawNorm;
-    return _$SpeechConfigFromJson({
-      ...json,
-      if (!json.containsKey('voice_config') && json.containsKey('voiceConfig'))
-        'voice_config': json['voiceConfig'],
-      if (!json.containsKey('language_code') &&
-          json.containsKey('languageCode'))
-        'language_code': json['languageCode'],
-      if (!json.containsKey('multi_speaker_voice_config') &&
-          json.containsKey('multiSpeakerVoiceConfig'))
-        'multi_speaker_voice_config': json['multiSpeakerVoiceConfig'],
-      'text_normalization': ?normalizedNorm,
+    final normalized = _normalizeJsonKeyAliases(json, const {
+      'voiceConfig': 'voice_config',
+      'languageCode': 'language_code',
+      'multiSpeakerVoiceConfig': 'multi_speaker_voice_config',
     });
+    return _$SpeechConfigFromJson(
+      normalizedNorm == null
+          ? normalized
+          : {...normalized, 'text_normalization': normalizedNorm},
+    );
   }
 
   Map<String, dynamic> toJson() => _$SpeechConfigToJson(this);

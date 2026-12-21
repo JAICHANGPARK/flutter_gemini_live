@@ -149,49 +149,22 @@ class Part {
   );
 
   factory Part.fromJson(Map<String, dynamic> json) {
-    final normalized = <String, dynamic>{
-      ...json,
-      if (!json.containsKey('inlineData') && json.containsKey('inline_data'))
-        'inlineData': json['inline_data'],
-      if (!json.containsKey('fileData') && json.containsKey('file_data'))
-        'fileData': json['file_data'],
-      if (!json.containsKey('videoMetadata') &&
-          json.containsKey('video_metadata'))
-        'videoMetadata': json['video_metadata'],
-      if (!json.containsKey('functionCall') &&
-          json.containsKey('function_call'))
-        'functionCall': json['function_call'],
-      if (!json.containsKey('functionResponse') &&
-          json.containsKey('function_response'))
-        'functionResponse': json['function_response'],
-      if (!json.containsKey('mediaResolution') &&
-          json.containsKey('media_resolution'))
-        'mediaResolution': json['media_resolution'],
-      if (!json.containsKey('thoughtSignature') &&
-          json.containsKey('thought_signature'))
-        'thoughtSignature': json['thought_signature'],
-      if (!json.containsKey('executableCode') &&
-          json.containsKey('executable_code'))
-        'executableCode': json['executable_code'],
-      if (!json.containsKey('codeExecutionResult') &&
-          json.containsKey('code_execution_result'))
-        'codeExecutionResult': json['code_execution_result'],
-      if (!json.containsKey('mediaProcessing') &&
-          json.containsKey('media_processing'))
-        'mediaProcessing': json['media_processing'],
-      if (!json.containsKey('documentMetadata') &&
-          json.containsKey('document_metadata'))
-        'documentMetadata': json['document_metadata'],
-      if (!json.containsKey('spreadsheetMetadata') &&
-          json.containsKey('spreadsheet_metadata'))
-        'spreadsheetMetadata': json['spreadsheet_metadata'],
-      if (!json.containsKey('audioMetadata') &&
-          json.containsKey('audio_metadata'))
-        'audioMetadata': json['audio_metadata'],
-      if (!json.containsKey('imageMetadata') &&
-          json.containsKey('image_metadata'))
-        'imageMetadata': json['image_metadata'],
-    };
+    final normalized = _normalizeJsonKeyAliases(json, const {
+      'inline_data': 'inlineData',
+      'file_data': 'fileData',
+      'video_metadata': 'videoMetadata',
+      'function_call': 'functionCall',
+      'function_response': 'functionResponse',
+      'media_resolution': 'mediaResolution',
+      'thought_signature': 'thoughtSignature',
+      'executable_code': 'executableCode',
+      'code_execution_result': 'codeExecutionResult',
+      'media_processing': 'mediaProcessing',
+      'document_metadata': 'documentMetadata',
+      'spreadsheet_metadata': 'spreadsheetMetadata',
+      'audio_metadata': 'audioMetadata',
+      'image_metadata': 'imageMetadata',
+    });
     return _$PartFromJson(normalized);
   }
 
@@ -278,17 +251,13 @@ class VideoMetadata {
 
   /// Creates [VideoMetadata] from a JSON map.
   factory VideoMetadata.fromJson(Map<String, dynamic> json) =>
-      _$VideoMetadataFromJson({
-        ...json,
-        if (!json.containsKey('start_offset') &&
-            json.containsKey('startOffset'))
-          'start_offset': json['startOffset'],
-        if (!json.containsKey('end_offset') && json.containsKey('endOffset'))
-          'end_offset': json['endOffset'],
-        if (!json.containsKey('content_layers') &&
-            json.containsKey('contentLayers'))
-          'content_layers': json['contentLayers'],
-      });
+      _$VideoMetadataFromJson(
+        _normalizeJsonKeyAliases(json, const {
+          'startOffset': 'start_offset',
+          'endOffset': 'end_offset',
+          'contentLayers': 'content_layers',
+        }),
+      );
 
   /// Serializes this [VideoMetadata] to a JSON map.
   Map<String, dynamic> toJson() => _$VideoMetadataToJson(this);

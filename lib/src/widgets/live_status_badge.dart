@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../model/models.dart';
+import '_widget_helpers.dart';
 
 /// Connection and activity state of a Gemini Live session.
 enum GeminiLiveSessionState {
@@ -166,7 +167,7 @@ class GeminiLiveStatusBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _PulseDot(
+          GeminiLivePulseDot(
             color: statusColor,
             isPulsing: isAnimated,
           ),
@@ -183,98 +184,6 @@ class GeminiLiveStatusBadge extends StatelessWidget {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _PulseDot extends StatefulWidget {
-  final Color color;
-  final bool isPulsing;
-
-  const _PulseDot({required this.color, required this.isPulsing});
-
-  @override
-  State<_PulseDot> createState() => _PulseDotState();
-}
-
-class _PulseDotState extends State<_PulseDot>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    );
-    if (widget.isPulsing) {
-      _controller.repeat(reverse: true);
-    }
-  }
-
-  @override
-  void didUpdateWidget(_PulseDot oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.isPulsing && !_controller.isAnimating) {
-      _controller.repeat(reverse: true);
-    } else if (!widget.isPulsing && _controller.isAnimating) {
-      _controller.stop();
-      _controller.reset();
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (!widget.isPulsing) {
-      return Container(
-        width: 7.0,
-        height: 7.0,
-        decoration: BoxDecoration(
-          color: widget.color,
-          shape: BoxShape.circle,
-        ),
-      );
-    }
-
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        final haloScale = 1.0 + (_controller.value * 0.9);
-        final haloOpacity = (1.0 - _controller.value).clamp(0.0, 0.45);
-
-        return Stack(
-          alignment: Alignment.center,
-          children: [
-            Transform.scale(
-              scale: haloScale,
-              child: Container(
-                width: 7.0,
-                height: 7.0,
-                decoration: BoxDecoration(
-                  color: widget.color.withValues(alpha: haloOpacity),
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ),
-            child!,
-          ],
-        );
-      },
-      child: Container(
-        width: 7.0,
-        height: 7.0,
-        decoration: BoxDecoration(
-          color: widget.color,
-          shape: BoxShape.circle,
-        ),
       ),
     );
   }
