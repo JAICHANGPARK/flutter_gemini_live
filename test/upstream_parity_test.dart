@@ -3187,5 +3187,106 @@ void main() {
         expect(ApiClient.sdkVersion, '3.12.0');
       },
     );
+
+    test(
+      'Upstream 2026-12-26 (v3.12.0+) parity: InterimResponse enum and resilient HTTP error body decoding',
+      () async {
+        // 1. InterimResponse enum values for BidiGenerateContent
+        expect(InterimResponse.values, [
+          InterimResponse.INTERIM_RESPONSE_UNSPECIFIED,
+          InterimResponse.AUTO,
+          InterimResponse.ENABLED,
+          InterimResponse.DISABLED,
+        ]);
+
+        // 2. Non-JSON HTML error body
+        final htmlClient = ApiClient(
+          apiKey: 'secret-key',
+          httpClient: RecordingHttpClient(
+            responder: (_) async => http.Response(
+              '<html>Bad Gateway</html>',
+              502,
+              headers: const {'content-type': 'text/html'},
+            ),
+          ),
+        );
+        await expectLater(
+          () => htmlClient.get('voices'),
+          throwsA(
+            isA<ApiServerError>()
+                .having((e) => e.statusCode, 'statusCode', 502)
+                .having((e) => e.error, 'error', isNull)
+                .having((e) => e.body, 'body', '<html>Bad Gateway</html>'),
+          ),
+        );
+        htmlClient.close();
+
+        // 3. Undecodable bytes with explicit us-ascii charset
+        final badBytesClient = ApiClient(
+          apiKey: 'secret-key',
+          httpClient: RecordingHttpClient(
+            responder: (_) async => http.Response.bytes(
+              const [0xFF, 0xFE, 0x41],
+              500,
+              headers: const {'content-type': 'text/plain; charset=us-ascii'},
+            ),
+          ),
+        );
+        await expectLater(
+          () => badBytesClient.get('voices'),
+          throwsA(
+            isA<ApiServerError>()
+                .having((e) => e.statusCode, 'statusCode', 500)
+                .having((e) => e.error, 'error', isNull)
+                .having(
+                  (e) => e.body,
+                  'body',
+                  allOf(contains('\uFFFD'), endsWith('A')),
+                ),
+          ),
+        );
+        badBytesClient.close();
+
+        // 4. JSON null error body
+        final nullJsonClient = ApiClient(
+          apiKey: 'secret-key',
+          httpClient: RecordingHttpClient(
+            responder: (_) async => http.Response(
+              'null',
+              500,
+              headers: const {'content-type': 'application/json'},
+            ),
+          ),
+        );
+        await expectLater(
+          () => nullJsonClient.get('voices'),
+          throwsA(
+            isA<ApiServerError>()
+                .having((e) => e.statusCode, 'statusCode', 500)
+                .having((e) => e.error, 'error', isNull)
+                .having((e) => e.body, 'body', 'null'),
+          ),
+        );
+        nullJsonClient.close();
+
+        // 5. Empty error body
+        final emptyClient = ApiClient(
+          apiKey: 'secret-key',
+          httpClient: RecordingHttpClient(
+            responder: (_) async => http.Response('', 400),
+          ),
+        );
+        await expectLater(
+          () => emptyClient.get('voices'),
+          throwsA(
+            isA<ApiClientError>()
+                .having((e) => e.statusCode, 'statusCode', 400)
+                .having((e) => e.error, 'error', isNull)
+                .having((e) => e.body, 'body', ''),
+          ),
+        );
+        emptyClient.close();
+      },
+    );
   });
 }

@@ -69,7 +69,18 @@ class Part {
   final VideoMetadata? videoMetadata;
   final FunctionCall? functionCall;
   final FunctionResponse? functionResponse;
+  /// Optional. Server-side tool call.
+  ///
+  /// Populated when the model predicts a tool invocation that should be
+  /// executed on the server. The client is expected to echo this message back
+  /// to the API.
   final ToolCall? toolCall;
+
+  /// Optional. The output from a server-side [ToolCall] execution.
+  ///
+  /// The server populates this field with the results of executing the
+  /// corresponding [ToolCall]. The client should pass this message back to the
+  /// API in a subsequent turn along with the corresponding [ToolCall].
   final ToolResponse? toolResponse;
   final Map<String, dynamic>? partMetadata;
   final ExecutableCode? executableCode;

@@ -70,7 +70,11 @@ class ToolCall {
   Map<String, dynamic> toJson() => _$ToolCallToJson(this);
 }
 
-/// The client-side result of a server-side tool call.
+/// The output from a server-side [ToolCall] execution.
+///
+/// The server populates this message with the results of executing the
+/// corresponding [ToolCall]. Clients should echo it back to the API in a
+/// subsequent turn alongside the corresponding [ToolCall].
 @JsonSerializable(includeIfNull: false, fieldRename: FieldRename.snake)
 class ToolResponse {
   final String? id;

@@ -160,7 +160,11 @@ class ApiClient {
     if (identical(encoding, utf8)) {
       return utf8.decode(response.bodyBytes, allowMalformed: true);
     }
-    return encoding.decode(response.bodyBytes);
+    try {
+      return encoding.decode(response.bodyBytes);
+    } on FormatException {
+      return utf8.decode(response.bodyBytes, allowMalformed: true);
+    }
   }
 
   /// Merges all case variants of [headerKey] in [headers] into a single key

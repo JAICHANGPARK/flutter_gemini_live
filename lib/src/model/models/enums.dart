@@ -181,6 +181,30 @@ enum Behavior {
   NON_BLOCKING,
 }
 
+/// Specifies whether the model gives an interim response before calling a
+/// function.
+///
+/// This is a hint to the model, so the behavior is best effort. This enum is
+/// currently only supported by the `BidiGenerateContent` (Gemini Live) method.
+@JsonEnum(alwaysCreate: true)
+enum InterimResponse {
+  /// Defaults to [AUTO].
+  @JsonValue('INTERIM_RESPONSE_UNSPECIFIED')
+  INTERIM_RESPONSE_UNSPECIFIED,
+
+  /// Uses the model's default behavior.
+  @JsonValue('AUTO')
+  AUTO,
+
+  /// The model gives an interim response before calling the function.
+  @JsonValue('ENABLED')
+  ENABLED,
+
+  /// The model calls the function without an interim response.
+  @JsonValue('DISABLED')
+  DISABLED,
+}
+
 /// Reasons a model turn completed without a final response.
 @JsonEnum(alwaysCreate: true)
 enum TurnCompleteReason {

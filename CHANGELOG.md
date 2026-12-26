@@ -1,3 +1,17 @@
+## 2026.12.26
+
+### Added, Fixed & Updated (Upstream Parity with `js-genai` 3.12.0 `be662e312d` & `python-genai` 3.12.0 `a758a472`)
+- **Live Function Calling `InterimResponse` Enum (`lib/src/model/models/enums.dart`)**:
+  - Added `InterimResponse` (`INTERIM_RESPONSE_UNSPECIFIED`, `AUTO`, `ENABLED`, `DISABLED`) for hinting whether the model provides an interim response before invoking a function in `BidiGenerateContent`.
+- **HTTP Error Body Decoding Resilience (`ApiClient.decodeResponseBody`)**:
+  - Added `FormatException` fallback to UTF-8 replacement decoding (`allowMalformed: true`) so non-JSON, undecodable charset, JSON `null`, and empty HTTP error bodies consistently raise `ApiClientError` / `ApiServerError` instead of decoding exceptions.
+- **Server-Side Tool Response Documentation (`Part.toolResponse`, `ToolResponse`)**:
+  - Updated Dartdocs to reflect that the server populates `toolResponse` and clients echo it back with the corresponding `toolCall` in subsequent turns.
+
+### Refactored
+- **Internal Widget & Model Deduplication**:
+  - Consolidated duplicated dark-brightness resolution and pulse-dot animation helpers into internal `lib/src/widgets/_widget_helpers.dart`, and consolidated repetitive JSON key-alias and wire-payload normalization helpers in `lib/src/model/models.dart` with zero public API or runtime behavior changes.
+
 ## 2026.12.20
 
 ### Added & Updated (Upstream Parity with `js-genai` 3.12.0 `073128143` & `python-genai` 3.12.0 `ff3167c19`)
